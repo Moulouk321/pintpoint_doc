@@ -5,7 +5,7 @@ export default function Home() {
     <div>
       <Navbar />
 
-      <div className="flex flex-col flex-1 items-center justify-center bg-second-background font-sans dark:bg-black"></div>
+      <div className="flex flex-col flex-1 items-center justify-center bg-second-background dark:bg-black"></div>
     </div>
   );
 }
