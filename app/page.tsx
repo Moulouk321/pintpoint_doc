@@ -2,6 +2,7 @@ import IconBox from "@/components/icons/IconBox";
 import Navbar from "../components/Navbar";
 import IconCard from "@/components/cards/IconCard";
 import StepsCard from "@/components/cards/StepsCard";
+import Footer from "@/components/Footer";
 
 const features = [
   {
@@ -68,7 +69,7 @@ export default function Home() {
                   key={feature.title}
                   icon={
                     <IconBox>
-                      <img src={feature.icon} alt="" />
+                      <img src={feature.icon} alt={feature.title} />
                     </IconBox>
                   }
                   title={feature.title}
@@ -79,7 +80,10 @@ export default function Home() {
             </div>
           </section>
 
-          <section className="how-it-works my-10 rounded-3xl border border-black/10 shadow-[0_1px_3px_0px_rgba(0,0,0,0.1)] p-10">
+          <section
+            className="how-it-works my-10 rounded-3xl border border-black/10 shadow-[0_1px_3px_0px_rgba(0,0,0,0.1)] p-10"
+            id="how-it-works"
+          >
             <div className="text-part max-w-full sm:max-w-3xl">
               <h3 className="text-base font-semibold uppercase text-muted-foreground tracking-[0.2rem]">
                 HOW IT WORKS
@@ -116,6 +120,7 @@ export default function Home() {
             </a>
           </section>
         </main>
+        <Footer />
       </div>
     </div>
   );
