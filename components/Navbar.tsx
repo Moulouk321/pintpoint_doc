@@ -2,7 +2,7 @@ import Logo from "@/components/Logo";
 
 export default function Navbar() {
   return (
-    <nav className="bg-second-background p-0.5">
+    <nav className="bg-background p-0.5 border-b border-black/10">
       <div className="container mx-auto py-4 flex items-center justify-between">
         <Logo />
         <div className="nav-menu">
