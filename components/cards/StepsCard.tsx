@@ -20,7 +20,9 @@ export default function StepsCard({
       <div className="text-xl font-semibold bg-foreground rounded-full w-16 h-16 flex items-center justify-center text-background">
         {step}
       </div>
-      <h3 className="text-xl font-semibold capitalize">{title}</h3>
+      <h3 className="text-xl font-semibold capitalize text-foreground">
+        {title}
+      </h3>
       <p className="text-base text-gray-500">{description}</p>
     </div>
   );

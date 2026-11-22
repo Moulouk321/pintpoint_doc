@@ -2,7 +2,7 @@ export default function Logo() {
   return (
     <div className="flex items-center gap-1">
       <img
-        src="/identity/logo-2.svg"
+        src="/identity/logo.svg"
         alt="PinpointDoc Logo"
         className="w-[65px] h-[65px]"
       />

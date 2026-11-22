@@ -63,7 +63,7 @@ export default function SignInPage() {
   };
 
   return (
-    <div className="grid grid-cols-1 md:grid-cols-[4fr_5fr] gap-6 min-h-screen bg-white">
+    <div className="grid grid-cols-1 md:grid-cols-[4fr_5fr] gap-6 min-h-screen bg-background">
       <AuthSideBar />
 
       <div className="flex flex-col items-center justify-center gap-4 p-8">
@@ -93,12 +93,13 @@ export default function SignInPage() {
                 type="button"
                 onClick={handleGoogleSignIn}
                 disabled={loading}
-                className="w-full flex items-center justify-center gap-4 shadow-[0px_3px_4px_0px_rgba(0,0,0,0.0235)] rounded-lg border border-gray-200 px-4 py-3 font-medium hover:bg-gray-50 disabled:opacity-50"
+                className="w-full flex items-center justify-center gap-4 shadow-[0px_3px_4px_0px_rgba(0,0,0,0.0235)] rounded-lg border border-gray-200 px-4 py-3 font-medium cursor-pointer bg-transparent text-foreground hover:bg-light-bg disabled:opacity-50"
               >
                 <img
                   src="/icons/google.svg"
                   alt="Google Logo"
                   style={{ width: "13px", height: "13px" }}
+                  className="dark:invert"
                 />
                 {loading ? "Redirecting..." : "Continue with Google"}
               </button>

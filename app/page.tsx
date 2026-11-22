@@ -99,7 +99,7 @@ export default function Home() {
           </section>
 
           <section
-            className="how-it-works my-10 rounded-3xl border border-black/10 shadow-[0_1px_3px_0px_rgba(0,0,0,0.1)] p-10"
+            className="how-it-works my-10 rounded-3xl border border-foreground/10 shadow-[0_1px_3px_0px_rgba(0,0,0,0.1)] p-10"
             id="how-it-works"
           >
             <div className="text-part max-w-full sm:max-w-3xl">

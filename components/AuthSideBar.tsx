@@ -6,7 +6,7 @@ export default function AuthSideBar() {
       <div className="flex justify-center items-center pt-8 md:hidden">
         <Logo />
       </div>
-      <div className="bg-second-background h-full min-h-[calc(100vh-4rem)] py-24 px-16 flex flex-col justify-between gap-8 hidden md:flex">
+      <div className="bg-light-bg h-full min-h-[calc(100vh-4rem)] py-24 px-16 flex flex-col justify-between gap-8 hidden md:flex">
         <Logo />
 
         <div className="central-part flex flex-col gap-4 items-center justify-center">
