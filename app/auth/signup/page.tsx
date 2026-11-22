@@ -20,35 +20,40 @@ export default function SignupPage() {
 
     setLoading(true);
     setError("");
+    setSuccess("");
 
-    const supabase = createClient();
+    try {
+      const supabase = createClient();
 
-    const { data, error } = await supabase.auth.signUp({
-      email,
-      password,
-      options: {
-        data: {
-          full_name: name.trim(),
+      const { data, error } = await supabase.auth.signUp({
+        email,
+        password,
+        options: {
+          data: {
+            full_name: name.trim(),
+          },
         },
-      },
-    });
+      });
 
-    if (error) {
-      setError(error.message);
+      if (error) {
+        setError(error.message);
+        return;
+      }
+
+      setSuccess(
+        data.session
+          ? "Your account has been created successfully!"
+          : "Account created! Please check your email to confirm your account.",
+      );
+
+      if (data.session) {
+        router.replace("/dashboard");
+        router.refresh();
+      }
+    } catch {
+      setError("Something went wrong. Please try again.");
+    } finally {
       setLoading(false);
-      return;
-    }
-
-    console.log(data);
-
-    setLoading(false);
-    setSuccess(
-      data.session
-        ? "Your account has been created successfully!"
-        : "Account created! Please check your email to confirm your account.",
-    );
-    if (data.session) {
-      router.push("/dashboard");
     }
   };
 
@@ -72,7 +77,7 @@ export default function SignupPage() {
   };
 
   return (
-    <div className="grid grid-cols-[4fr_5fr] md:grid-cols-[8fr_14fr] gap-6 min-h-screen bg-white">
+    <div className="grid grid-cols-1 md:grid-cols-[4fr_5fr] gap-6 min-h-screen bg-white">
       <AuthSideBar />
 
       <div className="flex flex-col items-center justify-center gap-4 p-8">
@@ -149,6 +154,7 @@ export default function SignupPage() {
             placeholder="you@email.com"
             value={email}
             onChange={(e) => setEmail(e.target.value)}
+            autoComplete="email"
             className="shadow-[0px_3px_4px_0px_rgba(0,0,0,0.0235)] border border-gray-200 rounded-md px-3 py-2 focus:outline-none focus:ring-2 focus:ring-blue-500"
             required
           />
@@ -164,6 +170,7 @@ export default function SignupPage() {
             placeholder="Create a password"
             value={password}
             onChange={(e) => setPassword(e.target.value)}
+            autoComplete="current-password"
             className="shadow-[0px_3px_4px_0px_rgba(0,0,0,0.0235)] border border-gray-200 rounded-md px-3 py-2 focus:outline-none focus:ring-2 focus:ring-blue-500"
             required
           />
