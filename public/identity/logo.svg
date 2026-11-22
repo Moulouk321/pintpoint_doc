@@ -1,34 +1,11 @@
-<svg width="46" height="46" viewBox="0 0 46 46" fill="none" xmlns="http://www.w3.org/2000/svg">
-<rect x="3" y="2" width="40" height="40" rx="12" fill="#171717"/>
-<g filter="url(#filter0_dd_1_5)">
-<rect x="3" y="2" width="40" height="40" rx="12" fill="white" fill-opacity="0.01" shape-rendering="crispEdges"/>
-</g>
-<g clip-path="url(#clip0_1_5)">
-<path d="M22.1808 14.345C22.2545 13.9506 22.5988 13.6647 23 13.6647C23.4012 13.6647 23.7455 13.9506 23.8192 14.345L24.695 18.9767C24.8223 19.6506 25.3494 20.1777 26.0233 20.305L30.655 21.1808C31.0494 21.2545 31.3353 21.5988 31.3353 22C31.3353 22.4012 31.0494 22.7455 30.655 22.8192L26.0233 23.695C25.3494 23.8223 24.8223 24.3494 24.695 25.0233L23.8192 29.655C23.7455 30.0494 23.4012 30.3353 23 30.3353C22.5988 30.3353 22.2545 30.0494 22.1808 29.655L21.305 25.0233C21.1777 24.3494 20.6506 23.8223 19.9767 23.695L15.345 22.8192C14.9506 22.7455 14.6647 22.4012 14.6647 22C14.6647 21.5988 14.9506 21.2545 15.345 21.1808L19.9767 20.305C20.6506 20.1777 21.1777 19.6506 21.305 18.9767L22.1808 14.345" stroke="#FAFAFA" stroke-width="1.66667" stroke-linecap="round" stroke-linejoin="round"/>
-<path d="M29.6667 13.6667V17" stroke="#FAFAFA" stroke-width="1.66667" stroke-linecap="round" stroke-linejoin="round"/>
-<path d="M31.3333 15.3333H28" stroke="#FAFAFA" stroke-width="1.66667" stroke-linecap="round" stroke-linejoin="round"/>
-<path d="M14.6667 28.6667C14.6667 29.5865 15.4135 30.3333 16.3333 30.3333C17.2532 30.3333 18 29.5865 18 28.6667C18 27.7468 17.2532 27 16.3333 27C15.4135 27 14.6667 27.7468 14.6667 28.6667V28.6667" stroke="#FAFAFA" stroke-width="1.66667" stroke-linecap="round" stroke-linejoin="round"/>
-</g>
-<defs>
-<filter id="filter0_dd_1_5" x="0" y="0" width="46" height="46" filterUnits="userSpaceOnUse" color-interpolation-filters="sRGB">
-<feFlood flood-opacity="0" result="BackgroundImageFix"/>
-<feColorMatrix in="SourceAlpha" type="matrix" values="0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 127 0" result="hardAlpha"/>
-<feMorphology radius="1" operator="erode" in="SourceAlpha" result="effect1_dropShadow_1_5"/>
-<feOffset dy="1"/>
-<feGaussianBlur stdDeviation="1"/>
-<feComposite in2="hardAlpha" operator="out"/>
-<feColorMatrix type="matrix" values="0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0.1 0"/>
-<feBlend mode="normal" in2="BackgroundImageFix" result="effect1_dropShadow_1_5"/>
-<feColorMatrix in="SourceAlpha" type="matrix" values="0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 127 0" result="hardAlpha"/>
-<feOffset dy="1"/>
-<feGaussianBlur stdDeviation="1.5"/>
-<feComposite in2="hardAlpha" operator="out"/>
-<feColorMatrix type="matrix" values="0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0.1 0"/>
-<feBlend mode="normal" in2="effect1_dropShadow_1_5" result="effect2_dropShadow_1_5"/>
-<feBlend mode="normal" in="SourceGraphic" in2="effect2_dropShadow_1_5" result="shape"/>
-</filter>
-<clipPath id="clip0_1_5">
-<rect width="20" height="20" fill="white" transform="translate(13 12)"/>
-</clipPath>
-</defs>
+<svg width="65" height="65" viewBox="0 0 65 65" fill="none" xmlns="http://www.w3.org/2000/svg">
+<path d="M49.4 0H15.6C6.98436 0 0 6.98436 0 15.6V49.4C0 58.0156 6.98436 65 15.6 65H49.4C58.0156 65 65 58.0156 65 49.4V15.6C65 6.98436 58.0156 0 49.4 0Z" fill="#E5E5E5"/>
+<path d="M15.5952 26.325C13.8452 26.325 12.4265 28.0493 12.4265 30.1762V48.1487C12.4265 50.2756 13.8452 52 15.5952 52H30.3827C32.1335 52 33.5515 50.2756 33.5515 48.1487V34.0275L27.214 26.325H15.5952Z" stroke="#171717" stroke-width="3" stroke-linecap="round" stroke-linejoin="round"/>
+<path d="M25.7515 27.3V34.2875H32.5765" stroke="#171717" stroke-width="3" stroke-linecap="round" stroke-linejoin="round"/>
+<path d="M17.3015 41.275H29.0015" stroke="#171717" stroke-width="3" stroke-linecap="round"/>
+<path d="M17.6265 45.825H28.6765" stroke="#171717" stroke-width="3" stroke-linecap="round"/>
+<path d="M17.3015 37.05H23.1515" stroke="#171717" stroke-width="3" stroke-linecap="round"/>
+<path d="M42.3265 13C42.3265 16.9 45.5765 20.15 49.4765 20.15C45.5765 20.15 42.3265 23.4 42.3265 27.3C42.3265 23.4 39.0765 20.15 35.1765 20.15C39.0765 20.15 42.3265 16.9 42.3265 13Z" stroke="#171717" stroke-width="3" stroke-linejoin="round"/>
+<path d="M36.6103 29.4667C37.5078 29.4667 38.2353 28.7391 38.2353 27.8417C38.2353 26.9442 37.5078 26.2167 36.6103 26.2167C35.7128 26.2167 34.9853 26.9442 34.9853 27.8417C34.9853 28.7391 35.7128 29.4667 36.6103 29.4667Z" fill="#171717"/>
+<path d="M50.9485 16.4667C51.846 16.4667 52.5735 15.7391 52.5735 14.8417C52.5735 13.9442 51.846 13.2167 50.9485 13.2167C50.0511 13.2167 49.3235 13.9442 49.3235 14.8417C49.3235 15.7391 50.0511 16.4667 50.9485 16.4667Z" fill="#171717"/>
 </svg>

@@ -131,7 +131,7 @@ export default function Home() {
               grounded retrieval, and trustworthy answers.
             </p>
             <a
-              href="/signup"
+              href="/auth/signup"
               className="text-foreground bg-background px-4 py-2 rounded-full text-base font-semibold"
             >
               Sign Up Free
