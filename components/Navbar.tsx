@@ -8,9 +8,13 @@ export default async function Navbar() {
   const cookieStore = await cookies();
   const supabase = createClient(cookieStore);
 
+  // console.time("Navbar getUser");
+
   const {
     data: { user },
   } = await supabase.auth.getUser();
+
+  // console.timeEnd("Navbar getUser");
 
   return (
     <nav className="bg-background p-0.5 border-b border-black/10">

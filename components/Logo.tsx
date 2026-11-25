@@ -4,7 +4,7 @@ export default function Logo() {
       <img
         src="/identity/logo.svg"
         alt="PinpointDoc Logo"
-        className="w-[65px] h-[65px]"
+        className="w-[45px] h-[65px] dark:invert"
       />
       <span className="font-semibold text-lg text-dark">PinpointDoc</span>
     </div>
