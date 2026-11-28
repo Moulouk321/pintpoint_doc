@@ -5,6 +5,7 @@ import IconBox from "@/components/icons/IconBox";
 import { createClient } from "@/utils/supabase/client";
 
 type UploadedFile = {
+  id: string;
   name: string;
   size: number;
   path: string;
@@ -17,13 +18,20 @@ export default function DocumentUpload() {
   const [deletingPath, setDeletingPath] = useState<string | null>(null);
 
   const [uploading, setUploading] = useState(false);
+  const [processing, setProcessing] = useState(false);
   const [message, setMessage] = useState("");
 
   async function handleUpload(file: File) {
     setUploading(true);
     setMessage("");
 
+    const MAX_FILE_SIZE = 25 * 1024 * 1024; // 25 MB
+
     try {
+      if (file.size > MAX_FILE_SIZE) {
+        setMessage("File must be 25 MB or smaller.");
+        return;
+      }
       // Check that the file has a supported extension
       const allowedExtensions = ["pdf", "txt", "docx"];
       const extension = file.name.split(".").pop()?.toLowerCase();
@@ -56,15 +64,69 @@ export default function DocumentUpload() {
         throw error;
       }
 
+      const { data: document, error: dbError } = await supabase
+        .from("documents")
+        .insert({
+          user_id: user.id,
+          original_filename: file.name,
+          storage_path: filePath,
+          mime_type: file.type || "application/octet-stream",
+          file_size_bytes: file.size,
+        })
+        .select()
+        .single();
+
+      if (dbError) {
+        await supabase.storage.from("Documents").remove([filePath]);
+
+        throw dbError;
+      }
+
       setUploadedFiles((prev) => [
         ...prev,
         {
+          id: document.id,
           name: file.name,
           size: file.size,
           path: filePath,
         },
       ]);
-      setMessage("");
+
+      setUploading(false);
+      setProcessing(true);
+      setMessage("Preparing document...");
+
+      // Upload is finished; document preparation begins
+      setUploading(false);
+      setProcessing(true);
+      setMessage("Preparing document...");
+
+      try {
+        const response = await fetch("/api/documents/process", {
+          method: "POST",
+          headers: {
+            "Content-Type": "application/json",
+          },
+          body: JSON.stringify({
+            documentId: document.id,
+          }),
+        });
+
+        const result = await response.json();
+
+        if (!response.ok) {
+          console.error("Extraction error:", result.error);
+          setMessage("Document uploaded, but we couldn't prepare it.");
+        } else {
+          // console.log("Extracted document text:", result.text);
+          setMessage("");
+        }
+      } catch (error) {
+        console.error("Processing request error:", error);
+        setMessage("Document uploaded, but we couldn't prepare it.");
+      } finally {
+        setProcessing(false);
+      }
     } catch (error) {
       console.error("Upload error:", error);
       setMessage("Something went wrong while uploading.");
@@ -78,11 +140,24 @@ export default function DocumentUpload() {
     setMessage("");
 
     try {
-      const { error } = await supabase.storage.from("Documents").remove([path]);
+      const file = uploadedFiles.find((f) => f.path === path);
 
-      if (error) throw error;
+      if (!file) throw new Error("Document not found.");
 
-      setUploadedFiles((prev) => prev.filter((file) => file.path !== path));
+      const { error: storageError } = await supabase.storage
+        .from("Documents")
+        .remove([path]);
+
+      if (storageError) throw storageError;
+
+      const { error: dbError } = await supabase
+        .from("documents")
+        .delete()
+        .eq("id", file.id);
+
+      if (dbError) throw dbError;
+
+      setUploadedFiles((prev) => prev.filter((f) => f.path !== path));
     } catch (error) {
       console.error("Delete error:", error);
       setMessage("Could not delete the document.");
@@ -101,7 +176,7 @@ export default function DocumentUpload() {
         const file = e.dataTransfer.files[0];
         if (file) handleUpload(file);
       }}
-      className="p-12 flex flex-col gap-4 items-center justify-center border border-dashed border-gray-300 rounded-lg cursor-pointer"
+      className="p-12 flex flex-col gap-4 items-center justify-center border-2 border-dashed border-gray-300 rounded-2xl cursor-pointer"
     >
       <IconBox>
         <img src="/icons/dash-upload.svg" alt="Upload Document Icon" />
@@ -125,12 +200,16 @@ export default function DocumentUpload() {
           Supported formats: PDF, DOCX, TXT — up to 25 MB per file
         </p>
         <p className="text-gray-500 text-sm font-normal mt-6">
-          {uploading ? "Uploading..." : message || ""}
+          {uploading
+            ? "Uploading..."
+            : processing
+              ? "Preparing document..."
+              : message}
         </p>
         <div className="flex flex-col gap-3 mt-6">
-          {uploadedFiles.map((file, index) => (
+          {uploadedFiles.map((file) => (
             <div
-              key={index}
+              key={file.id}
               className="flex items-center gap-3 p-4 border border-gray-200 rounded-lg"
             >
               <img
@@ -148,7 +227,9 @@ export default function DocumentUpload() {
                 </p>
               </div>
 
-              <span className="ml-auto text-sm text-green-600">Uploaded</span>
+              <span className="ml-auto text-sm text-green-600">
+                {uploading ? "..." : "Uploaded"}
+              </span>
               <button
                 type="button"
                 onClick={(e) => {

@@ -1,0 +1,97 @@
+export const runtime = "nodejs";
+
+import { NextResponse } from "next/server";
+import { createClient } from "@/utils/supabase/server";
+import { extractText } from "@/utils/document-processing/extractText";
+import { cookies } from "next/headers";
+
+export async function POST(request: Request) {
+  try {
+    const cookieStore = await cookies();
+    const supabase = createClient(cookieStore);
+
+    // Verify the user is signed in.
+    const {
+      data: { user },
+      error: authError,
+    } = await supabase.auth.getUser();
+
+    if (authError || !user) {
+      return NextResponse.json(
+        { error: "You must be signed in." },
+        { status: 401 },
+      );
+    }
+
+    // Get the document ID sent by the client.
+    const { documentId } = await request.json();
+
+    if (typeof documentId !== "string" || !documentId) {
+      return NextResponse.json(
+        { error: "A document ID is required." },
+        { status: 400 },
+      );
+    }
+
+    // Fetch only this user's document metadata.
+    const { data: document, error: documentError } = await supabase
+      .from("documents")
+      .select("id, original_filename, storage_path")
+      .eq("id", documentId)
+      .eq("user_id", user.id)
+      .single();
+
+    if (documentError || !document) {
+      return NextResponse.json(
+        { error: "Document not found." },
+        { status: 404 },
+      );
+    }
+
+    // Download the file from the private Storage bucket.
+    const { data: file, error: downloadError } = await supabase.storage
+      .from("Documents")
+      .download(document.storage_path);
+
+    if (downloadError || !file) {
+      return NextResponse.json(
+        { error: "Could not download the document." },
+        { status: 500 },
+      );
+    }
+
+    // Convert the downloaded file to bytes and extract its text.
+    // const fileBytes = new Uint8Array(await file.arrayBuffer());
+    // const text = await extractText(fileBytes, document.original_filename);
+    const fileBytes = new Uint8Array(await file.arrayBuffer());
+    const text = await extractText(fileBytes, document.original_filename);
+
+    // Save the extracted text in the database.
+    const { error: extractionError } = await supabase
+      .from("document_extractions")
+      .insert({
+        document_id: document.id,
+        extracted_text: text,
+      });
+
+    if (extractionError) {
+      console.error("Extraction storage error:", extractionError);
+
+      return NextResponse.json(
+        { error: "Could not save the extracted text." },
+        { status: 500 },
+      );
+    }
+
+    return NextResponse.json({
+      message: "Document text extracted and saved successfully.",
+    });
+  } catch (error) {
+    console.error("Document processing error:", error);
+
+    return NextResponse.json(
+      { error: "Could not process the document." },
+      { status: 500 },
+    );
+  }
+}

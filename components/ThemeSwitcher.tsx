@@ -7,11 +7,17 @@ export default function ThemeSwitcher() {
 
   return (
     <div className="flex gap-2">
-      <button onClick={() => setTheme("light")}>Light</button>
+      <button onClick={() => setTheme("light")} className="cursor-pointer">
+        Light
+      </button>
 
-      <button onClick={() => setTheme("dark")}>Dark</button>
+      <button onClick={() => setTheme("dark")} className="cursor-pointer">
+        Dark
+      </button>
 
-      <button onClick={() => setTheme("system")}>System</button>
+      <button onClick={() => setTheme("system")} className="cursor-pointer">
+        System
+      </button>
     </div>
   );
 }

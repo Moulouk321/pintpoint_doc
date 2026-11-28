@@ -38,8 +38,7 @@ export default async function DashboardPage() {
             Upload a document
           </h3>
           <p className="text-gray-500 font-normal text-base">
-            Add files to your knowledge base. We'll index them for
-            retrieval-augmented answers.
+            Add files to your knowledge base. I'll help you understand.
           </p>
         </div>
 
