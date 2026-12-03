@@ -49,7 +49,7 @@ export default function DashboardDocuments() {
         uploadedFiles.map((file) => (
           <div
             key={file.id}
-            className="flex items-center gap-3 p-4 border border-gray-200 rounded-lg"
+            className="flex items-center gap-3 p-4 border border-gray-200 rounded-lg mb-4"
           >
             <img
               src="/icons/doc-icon.svg"

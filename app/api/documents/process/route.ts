@@ -64,15 +64,21 @@ export async function POST(request: Request) {
     // const fileBytes = new Uint8Array(await file.arrayBuffer());
     // const text = await extractText(fileBytes, document.original_filename);
     const fileBytes = new Uint8Array(await file.arrayBuffer());
-    const text = await extractText(fileBytes, document.original_filename);
 
-    // Save the extracted text in the database.
+    const extraction = await extractText(fileBytes, document.original_filename);
+
     const { error: extractionError } = await supabase
       .from("document_extractions")
-      .insert({
-        document_id: document.id,
-        extracted_text: text,
-      });
+      .upsert(
+        {
+          document_id: document.id,
+          extracted_text: extraction.text,
+          extracted_pages: extraction.pages,
+        },
+        {
+          onConflict: "document_id",
+        },
+      );
 
     if (extractionError) {
       console.error("Extraction storage error:", extractionError);

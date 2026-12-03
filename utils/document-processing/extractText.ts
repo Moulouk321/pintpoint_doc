@@ -2,14 +2,28 @@ import "server-only";
 import mammoth from "mammoth";
 import { getDocument } from "pdfjs-dist/legacy/build/pdf.mjs";
 
+type ExtractedPage = {
+  pageNumber: number | null;
+  text: string;
+};
+
+type ExtractionResult = {
+  text: string;
+  pages: ExtractedPage[];
+};
+
 export async function extractText(
   fileBytes: Uint8Array,
-  filename: string
-): Promise<string> {
+  filename: string,
+): Promise<ExtractionResult> {
   const extension = filename.split(".").pop()?.toLowerCase();
 
   if (extension === "txt") {
-    return new TextDecoder().decode(fileBytes);
+    const text = new TextDecoder().decode(fileBytes);
+    return {
+      text,
+      pages: [{ pageNumber: null, text }],
+    };
   }
 
   if (extension === "docx") {
@@ -17,12 +31,17 @@ export async function extractText(
       buffer: Buffer.from(fileBytes),
     });
 
-    return result.value;
+    const text = result.value;
+
+    return {
+      text,
+      pages: [{ pageNumber: null, text }],
+    };
   }
 
   if (extension === "pdf") {
     const pdf = await getDocument({ data: fileBytes }).promise;
-    const pages: string[] = [];
+    const pages: ExtractedPage[] = [];
 
     for (let pageNumber = 1; pageNumber <= pdf.numPages; pageNumber++) {
       const page = await pdf.getPage(pageNumber);
@@ -32,10 +51,16 @@ export async function extractText(
         .map((item) => ("str" in item ? item.str : ""))
         .join(" ");
 
-      pages.push(pageText);
+      pages.push({
+        pageNumber,
+        text: pageText,
+      });
     }
 
-    return pages.join("\n\n");
+    return {
+      text: pages.map((page) => page.text).join("\n\n"),
+      pages,
+    };
   }
 
   throw new Error("Unsupported file type.");
