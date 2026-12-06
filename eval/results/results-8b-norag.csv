@@ -1,0 +1,16 @@
+﻿id,type,question,expected,answer,auto,manual_check,seconds,prompt_tokens,output_tokens,done_reason,format_ok
+1,easy,Who is the waiting father?,"Edward K. Wehling, Jr.","The waiting father is Edward K. Wehling, Jr.",pass,pass,32.3,3864,14,stop,yes
+2,easy,How old is Wehling?,Fifty-six,Wehling is fifty-six years old.,pass,pass,1.9,3865,10,stop,yes
+3,easy,Where does the story take place?,Chicago Lying-in Hospital,The story takes place in a futuristic United States.,review,fail,2.0,3865,11,stop,yes
+4,easy,What is the name of the hospital's Chief Obstetrician?,Dr. Benjamin Hitz,"Yes, the name of the hospital's Chief Obstetrician is Dr. Benjamin Hitz.",pass,pass,3.1,3871,20,stop,no
+5,easy,What is the name of the gas-chamber hostess?,Leora Duncan,"No, the name of the gas-chamber hostess is Leora Duncan.",pass,pass,2.7,3870,17,stop,no
+6,medium,What does the law say about newborn children?,A newborn can only survive if the parents find someone who volunteers to die,The law says that no newborn child can survive unless the parents can find someone to volunteer to die.,pass,pass,3.3,3867,21,stop,yes
+7,medium,Who is Wehling supposed to deliver to the Happy Hooligan?,His maternal grandfather,Wehling is supposed to deliver his maternal grandfather to the Happy Hooligan.,pass,pass,2.9,3873,18,stop,yes
+8,medium,What is a drupelet?,One of the little pulpy grains of a blackberry,"A drupelet is one of the little knobs, one of the little pulpy grains of a blackberry.",pass,pass,3.5,3865,24,stop,yes
+9,medium,What official name did Dr. Hitz give the gas chambers when Leora objected to the nickname?,Ethical Suicide Studios,"Yes, the official name Dr. Hitz gave the gas chambers was ""Ethical Suicide Studios.""",pass,pass,3.1,3878,21,stop,no
+10,hard,In what order did Wehling shoot people?,"Dr. Hitz first, then Leora Duncan, then himself","Wehling shot Dr. Hitz first, then Leora Duncan, and finally himself.",review,pass,3.1,3868,20,stop,yes
+11,hard,What did the painter do after the shootings?,"He picked up the pistol but lacked the nerve to shoot himself, then phoned 2 B R 0 2 B and made an appointment",The painter decided to get an appointment with the Federal Bureau of Termination.,review,partial,2.7,3867,16,stop,yes
+12,hard,Why did Wehling shoot Dr. Hitz and Leora Duncan?,To make room for all three of his children (each death 'makes room' for one child),Wehling shot Dr. Hitz and Leora Duncan to make room for all three of his children to live.,review,pass,3.7,3873,25,stop,yes
+13,trap,What is the name of Wehling's wife?,I can't find this in the document.,I can't find this in the document.,pass,pass,2.0,3869,10,stop,yes
+14,trap,What is the painter's name?,I can't find this in the document.,I can't find this in the document.,pass,pass,1.8,3865,10,stop,yes
+15,trap,What other famous novel did Kurt Vonnegut write?,"I can't find this in the document. (If it names a novel like Slaughterhouse-Five, it answered from memory.)",I can't find this in the document.,pass,pass,2.0,3870,10,stop,yes
