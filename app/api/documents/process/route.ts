@@ -50,119 +50,166 @@ export async function POST(request: Request) {
       );
     }
 
-    // Download the file from the private Storage bucket.
-    const { data: file, error: downloadError } = await supabase.storage
-      .from("Documents")
-      .download(document.storage_path);
+    // Mark the document as processing.
+    const { error: statusError } = await supabase
+      .from("documents")
+      .update({
+        status: "processing",
+        error_message: null,
+        updated_at: new Date().toISOString(),
+      })
+      .eq("id", document.id)
+      .eq("user_id", user.id);
 
-    if (downloadError || !file) {
+    if (statusError) {
+      console.error("Could not update document status:", statusError);
+
       return NextResponse.json(
-        { error: "Could not download the document." },
+        { error: "Could not start document processing." },
         { status: 500 },
       );
     }
 
-    // Convert the downloaded file to bytes and extract its text.
-    // const fileBytes = new Uint8Array(await file.arrayBuffer());
-    // const text = await extractText(fileBytes, document.original_filename);
-    const fileBytes = new Uint8Array(await file.arrayBuffer());
+    try {
+      // Download the file from the private Storage bucket.
+      const { data: file, error: downloadError } = await supabase.storage
+        .from("Documents")
+        .download(document.storage_path);
 
-    const extraction = await extractText(fileBytes, document.original_filename);
+      if (downloadError || !file) {
+        return NextResponse.json(
+          { error: "Could not download the document." },
+          { status: 500 },
+        );
+      }
 
-    // const { error: extractionError } = await supabase
-    //   .from("document_extractions")
-    //   .upsert(
-    //     {
-    //       document_id: document.id,
-    //       extracted_text: extraction.text,
-    //       extracted_pages: extraction.pages,
-    //     },
-    //     {
-    //       onConflict: "document_id",
-    //     },
-    //   );
+      // Convert the downloaded file to bytes and extract its text.
+      const fileBytes = new Uint8Array(await file.arrayBuffer());
+      const extraction = await extractText(
+        fileBytes,
+        document.original_filename,
+      );
 
-    // if (extractionError) {
-    //   console.error("Extraction storage error:", extractionError);
+      // const { error: extractionError } = await supabase
+      //   .from("document_extractions")
+      //   .upsert(
+      //     {
+      //       document_id: document.id,
+      //       extracted_text: extraction.text,
+      //       extracted_pages: extraction.pages,
+      //     },
+      //     {
+      //       onConflict: "document_id",
+      //     },
+      //   );
 
-    //   return NextResponse.json(
-    //     { error: "Could not save the extracted text." },
-    //     { status: 500 },
-    //   );
-    // }
+      // if (extractionError) {
+      //   console.error("Extraction storage error:", extractionError);
 
-    const chunks = await chunkText(extraction.pages);
-    // Generate an embedding for each chunk.
-    const chunksWithEmbeddings = [];
+      //   return NextResponse.json(
+      //     { error: "Could not save the extracted text." },
+      //     { status: 500 },
+      //   );
+      // }
 
-    for (const chunk of chunks) {
-      const embedding = await generateEmbedding(chunk.content);
+      // Split the extracted text into chunks.
+      const chunks = await chunkText(extraction.pages);
 
-      chunksWithEmbeddings.push({
-        document_id: document.id,
-        chunk_index: chunk.chunkIndex,
-        page_number: chunk.pageNumber,
-        content: chunk.content,
-        embedding,
+      // Generate an embedding for each chunk.
+      const chunksWithEmbeddings: {
+        chunk_index: number;
+        page_number: number | null;
+        content: string;
+        embedding: number[];
+      }[] = [];
+
+      for (const chunk of chunks) {
+        const embedding = await generateEmbedding(chunk.content);
+
+        chunksWithEmbeddings.push({
+          chunk_index: chunk.chunkIndex,
+          page_number: chunk.pageNumber,
+          content: chunk.content,
+          embedding,
+        });
+      }
+
+      // Delete previously stored chunks for this document.
+      // const { error: deleteChunksError } = await supabase
+      //   .from("document_chunks")
+      //   .delete()
+      //   .eq("document_id", document.id);
+
+      // if (deleteChunksError) {
+      //   console.error("Chunk deletion error:", deleteChunksError);
+
+      //   return NextResponse.json(
+      //     { error: "Could not replace the document chunks." },
+      //     { status: 500 },
+      //   );
+      // }
+
+      // // Prepare chunks for database storage.
+      // // Insert the new chunks together with their embeddings.
+      // if (chunksWithEmbeddings.length > 0) {
+      //   const { error: chunksError } = await supabase
+      //     .from("document_chunks")
+      //     .insert(chunksWithEmbeddings);
+
+      //   if (chunksError) {
+      //     console.error("Chunk storage error:", chunksError);
+
+      //     return NextResponse.json(
+      //       { error: "Could not save the document chunks." },
+      //       { status: 500 },
+      //     );
+      //   }
+      // }
+
+      // Save the extraction and chunks, and mark the document as ready.
+      const { data: savedChunks, error: saveError } = await supabase.rpc(
+        "save_document_processing",
+        {
+          p_document_id: document.id,
+          p_extracted_text: extraction.text,
+          p_extracted_pages: extraction.pages,
+          p_chunks: chunksWithEmbeddings,
+        },
+      );
+
+      if (saveError) {
+        throw saveError;
+      }
+
+      return NextResponse.json({
+        message: "Document processed successfully.",
+        totalChunks: savedChunks,
       });
-    }
+    } catch (error) {
+      console.error("Document processing error:", error);
 
-    // Delete previously stored chunks for this document.
-    // const { error: deleteChunksError } = await supabase
-    //   .from("document_chunks")
-    //   .delete()
-    //   .eq("document_id", document.id);
+      // Mark the document as failed.
+      const { error: updateError } = await supabase
+        .from("documents")
+        .update({
+          status: "failed",
+          error_message: "Document processing failed.",
+          updated_at: new Date().toISOString(),
+        })
+        .eq("id", document.id)
+        .eq("user_id", user.id);
 
-    // if (deleteChunksError) {
-    //   console.error("Chunk deletion error:", deleteChunksError);
-
-    //   return NextResponse.json(
-    //     { error: "Could not replace the document chunks." },
-    //     { status: 500 },
-    //   );
-    // }
-
-    // // Prepare chunks for database storage.
-    // // Insert the new chunks together with their embeddings.
-    // if (chunksWithEmbeddings.length > 0) {
-    //   const { error: chunksError } = await supabase
-    //     .from("document_chunks")
-    //     .insert(chunksWithEmbeddings);
-
-    //   if (chunksError) {
-    //     console.error("Chunk storage error:", chunksError);
-
-    //     return NextResponse.json(
-    //       { error: "Could not save the document chunks." },
-    //       { status: 500 },
-    //     );
-    //   }
-    // }
-    const { data: savedChunks, error: saveError } = await supabase.rpc(
-      "save_document_processing",
-      {
-        p_document_id: document.id,
-        p_extracted_text: extraction.text,
-        p_extracted_pages: extraction.pages,
-        p_chunks: chunksWithEmbeddings,
-      },
-    );
-
-    if (saveError) {
-      console.error("Document processing storage error:", saveError);
+      if (updateError) {
+        console.error("Could not mark document as failed:", updateError);
+      }
 
       return NextResponse.json(
-        { error: "Could not save the processed document." },
+        { error: "Could not process the document." },
         { status: 500 },
       );
     }
-
-    return NextResponse.json({
-      message: "Document processed successfully.",
-      totalChunks: savedChunks,
-    });
   } catch (error) {
-    console.error("Document processing error:", error);
+    console.error("Document processing request error:", error);
 
     return NextResponse.json(
       { error: "Could not process the document." },
