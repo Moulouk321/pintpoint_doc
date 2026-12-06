@@ -4,6 +4,8 @@ import { NextResponse } from "next/server";
 import { createClient } from "@/utils/supabase/server";
 import { extractText } from "@/utils/document-processing/extractText";
 import { cookies } from "next/headers";
+import { chunkText } from "@/utils/document-processing/chunkText";
+import { generateEmbedding } from "@/utils/document-processing/generateEmbedding";
 
 export async function POST(request: Request) {
   try {
@@ -67,30 +69,97 @@ export async function POST(request: Request) {
 
     const extraction = await extractText(fileBytes, document.original_filename);
 
-    const { error: extractionError } = await supabase
-      .from("document_extractions")
-      .upsert(
-        {
-          document_id: document.id,
-          extracted_text: extraction.text,
-          extracted_pages: extraction.pages,
-        },
-        {
-          onConflict: "document_id",
-        },
-      );
+    // const { error: extractionError } = await supabase
+    //   .from("document_extractions")
+    //   .upsert(
+    //     {
+    //       document_id: document.id,
+    //       extracted_text: extraction.text,
+    //       extracted_pages: extraction.pages,
+    //     },
+    //     {
+    //       onConflict: "document_id",
+    //     },
+    //   );
 
-    if (extractionError) {
-      console.error("Extraction storage error:", extractionError);
+    // if (extractionError) {
+    //   console.error("Extraction storage error:", extractionError);
+
+    //   return NextResponse.json(
+    //     { error: "Could not save the extracted text." },
+    //     { status: 500 },
+    //   );
+    // }
+
+    const chunks = await chunkText(extraction.pages);
+    // Generate an embedding for each chunk.
+    const chunksWithEmbeddings = [];
+
+    for (const chunk of chunks) {
+      const embedding = await generateEmbedding(chunk.content);
+
+      chunksWithEmbeddings.push({
+        document_id: document.id,
+        chunk_index: chunk.chunkIndex,
+        page_number: chunk.pageNumber,
+        content: chunk.content,
+        embedding,
+      });
+    }
+
+    // Delete previously stored chunks for this document.
+    // const { error: deleteChunksError } = await supabase
+    //   .from("document_chunks")
+    //   .delete()
+    //   .eq("document_id", document.id);
+
+    // if (deleteChunksError) {
+    //   console.error("Chunk deletion error:", deleteChunksError);
+
+    //   return NextResponse.json(
+    //     { error: "Could not replace the document chunks." },
+    //     { status: 500 },
+    //   );
+    // }
+
+    // // Prepare chunks for database storage.
+    // // Insert the new chunks together with their embeddings.
+    // if (chunksWithEmbeddings.length > 0) {
+    //   const { error: chunksError } = await supabase
+    //     .from("document_chunks")
+    //     .insert(chunksWithEmbeddings);
+
+    //   if (chunksError) {
+    //     console.error("Chunk storage error:", chunksError);
+
+    //     return NextResponse.json(
+    //       { error: "Could not save the document chunks." },
+    //       { status: 500 },
+    //     );
+    //   }
+    // }
+    const { data: savedChunks, error: saveError } = await supabase.rpc(
+      "save_document_processing",
+      {
+        p_document_id: document.id,
+        p_extracted_text: extraction.text,
+        p_extracted_pages: extraction.pages,
+        p_chunks: chunksWithEmbeddings,
+      },
+    );
+
+    if (saveError) {
+      console.error("Document processing storage error:", saveError);
 
       return NextResponse.json(
-        { error: "Could not save the extracted text." },
+        { error: "Could not save the processed document." },
         { status: 500 },
       );
     }
 
     return NextResponse.json({
-      message: "Document text extracted and saved successfully.",
+      message: "Document processed successfully.",
+      totalChunks: savedChunks,
     });
   } catch (error) {
     console.error("Document processing error:", error);
