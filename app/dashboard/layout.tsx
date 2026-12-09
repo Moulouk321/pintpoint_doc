@@ -9,7 +9,12 @@ export default function DashboardLayout({
     <div className="flex min-h-screen">
       <DashboardSidebar />
 
-      <main className="flex-1 p-8 bg-white">{children}</main>
+      {/* <main className="flex-1 p-8 bg-white flex flex-col items-center justify-center">
+        {children}
+      </main> */}
+      <main className="flex-1 min-w-0 p-8 bg-white">
+        <div className="w-full max-w-5xl mx-auto h-full">{children}</div>
+      </main>
     </div>
   );
 }

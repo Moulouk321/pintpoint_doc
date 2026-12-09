@@ -15,16 +15,8 @@ export default function DashboardChats() {
 
   const [existingChats, setExistingChats] = useState<ExistingChats[]>([]);
   const [loadingFiles, setLoadingFiles] = useState(true);
-  // const [deletingId, setDeletingId] = useState<string | null>(null);
   const [message, setMessage] = useState("");
-  // async function handleTestChat() {
-  //   try {
-  //     await testChat();
-  //     console.log("Test chat completed.");
-  //   } catch (error) {
-  //     console.error("Error creating test chat:", error);
-  //   }
-  // }
+
   useEffect(() => {
     async function fetchChats() {
       setLoadingFiles(true);
@@ -62,8 +54,6 @@ export default function DashboardChats() {
           ))}
         </ul>
       )}
-
-      {/* <button onClick={handleTestChat}>Test chat creation</button> */}
     </div>
   );
 }

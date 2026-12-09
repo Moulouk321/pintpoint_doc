@@ -23,6 +23,7 @@
   --second-background: #1a1a1a;
   --light-bg: oklch(27.4% 0.006 286.033);
   --white: #0a0a0a;
+  --light-grey: #2c2c2c;
 }
 
 @theme inline {

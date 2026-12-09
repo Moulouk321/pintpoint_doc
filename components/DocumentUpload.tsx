@@ -1,6 +1,7 @@
 "use client";
 
 import { useState, useRef } from "react";
+import { useRouter } from "next/navigation";
 import IconBox from "@/components/icons/IconBox";
 import { createClient } from "@/utils/supabase/client";
 
@@ -15,6 +16,7 @@ type UploadedFile = {
 };
 
 export default function DocumentUpload() {
+  const router = useRouter();
   const supabase = createClient();
   const inputRef = useRef<HTMLInputElement>(null);
 
@@ -24,6 +26,7 @@ export default function DocumentUpload() {
   const activeChatIdRef = useRef<string | null>(null);
   const chatCreationPromiseRef = useRef<Promise<string> | null>(null);
   const [activeChatId, setActiveChatId] = useState<string | null>(null);
+  const [chatReady, setChatReady] = useState(false);
 
   function updateFile(id: string, updates: Partial<UploadedFile>) {
     setUploadedFiles((prev) =>
@@ -273,6 +276,7 @@ export default function DocumentUpload() {
       if (attachError) {
         throw attachError;
       }
+      setChatReady(true);
 
       console.log("Documents attached to active chat:", chatId);
     } catch (error) {
@@ -525,6 +529,15 @@ export default function DocumentUpload() {
             </div>
           </div>
         ))}
+        {chatReady && activeChatId && (
+          <button
+            type="button"
+            onClick={() => router.push(`/dashboard/chats/${activeChatId}`)}
+            className="mt-8 px-6 py-3 rounded-lg bg-foreground text-background font-medium hover:opacity-90 transition-opacity max-w-62 ml-auto cursor-pointer"
+          >
+            Start chatting
+          </button>
+        )}
       </div>
     </section>
   );
