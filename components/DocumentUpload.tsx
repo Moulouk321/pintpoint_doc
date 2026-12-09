@@ -4,66 +4,93 @@ import { useState, useRef } from "react";
 import IconBox from "@/components/icons/IconBox";
 import { createClient } from "@/utils/supabase/client";
 
+type UploadStatus = "uploading" | "processing" | "ready" | "failed";
+
 type UploadedFile = {
   id: string;
   name: string;
   size: number;
-  path: string;
+  path: string | null;
+  status: UploadStatus;
 };
 
 export default function DocumentUpload() {
   const supabase = createClient();
   const inputRef = useRef<HTMLInputElement>(null);
+
   const [uploadedFiles, setUploadedFiles] = useState<UploadedFile[]>([]);
   const [deletingPath, setDeletingPath] = useState<string | null>(null);
-
-  const [uploading, setUploading] = useState(false);
-  const [processing, setProcessing] = useState(false);
   const [message, setMessage] = useState("");
+  const activeChatIdRef = useRef<string | null>(null);
+  const chatCreationPromiseRef = useRef<Promise<string> | null>(null);
+  const [activeChatId, setActiveChatId] = useState<string | null>(null);
 
-  async function handleUpload(file: File) {
-    setUploading(true);
+  function updateFile(id: string, updates: Partial<UploadedFile>) {
+    setUploadedFiles((prev) =>
+      prev.map((file) => (file.id === id ? { ...file, ...updates } : file)),
+    );
+  }
+
+  async function handleUpload(
+    file: File,
+  ): Promise<{ id: string; name: string } | null> {
     setMessage("");
 
-    const MAX_FILE_SIZE = 25 * 1024 * 1024; // 25 MB
+    const MAX_FILE_SIZE = 25 * 1024 * 1024;
+
+    if (file.size > MAX_FILE_SIZE) {
+      setMessage(`${file.name}: File must be 25 MB or smaller.`);
+      return null;
+    }
+
+    const allowedExtensions = ["pdf", "txt", "docx"];
+    const extension = file.name.split(".").pop()?.toLowerCase();
+
+    if (!extension || !allowedExtensions.includes(extension)) {
+      setMessage(`${file.name}: Please upload a PDF, TXT, or DOCX file.`);
+      return null;
+    }
+
+    // Create a temporary ID for React state.
+    const temporaryId = crypto.randomUUID();
+    let documentId: string | null = null;
+    let filePath: string | null = null;
+
+    setUploadedFiles((prev) => [
+      ...prev,
+      {
+        id: temporaryId,
+        name: file.name,
+        size: file.size,
+        path: null,
+        status: "uploading",
+      },
+    ]);
 
     try {
-      if (file.size > MAX_FILE_SIZE) {
-        setMessage("File must be 25 MB or smaller.");
-        return;
-      }
-      // Check that the file has a supported extension
-      const allowedExtensions = ["pdf", "txt", "docx"];
-      const extension = file.name.split(".").pop()?.toLowerCase();
-
-      if (!extension || !allowedExtensions.includes(extension)) {
-        setMessage("Please upload a PDF, TXT, or DOCX file.");
-        return;
-      }
-
-      // Get the currently logged-in user
+      // Get the currently logged-in user.
       const {
         data: { user },
         error: userError,
       } = await supabase.auth.getUser();
 
       if (userError || !user) {
-        setMessage("You must be logged in to upload documents.");
-        return;
+        throw new Error("You must be logged in to upload documents.");
       }
 
-      // Create a unique file path inside the user's folder
-      const filePath = `${user.id}/${crypto.randomUUID()}-${file.name}`;
+      // Create a unique file path inside the user's folder.
+      filePath = `${user.id}/${crypto.randomUUID()}.${extension}`;
 
-      // Upload the file to Supabase Storage
-      const { error } = await supabase.storage
+      // Upload the file to Supabase Storage.
+      const { error: storageError } = await supabase.storage
         .from("Documents")
         .upload(filePath, file);
 
-      if (error) {
-        throw error;
+      if (storageError) {
+        throw storageError;
       }
 
+      // Save the document metadata in the database.
       const { data: document, error: dbError } = await supabase
         .from("documents")
         .insert({
@@ -78,75 +105,201 @@ export default function DocumentUpload() {
 
       if (dbError) {
         await supabase.storage.from("Documents").remove([filePath]);
-
+        filePath = null;
         throw dbError;
       }
 
-      setUploadedFiles((prev) => [
-        ...prev,
-        {
-          id: document.id,
-          name: file.name,
-          size: file.size,
-          path: filePath,
+      documentId = document.id;
+
+      // Replace the temporary ID with the database document ID.
+      updateFile(temporaryId, {
+        id: document.id,
+        path: filePath,
+        status: "processing",
+      });
+
+      // Start document processing.
+      const response = await fetch("/api/documents/process", {
+        method: "POST",
+        headers: {
+          "Content-Type": "application/json",
         },
-      ]);
+        body: JSON.stringify({
+          documentId: document.id,
+        }),
+      });
 
-      setUploading(false);
-      setProcessing(true);
-      setMessage("Preparing document...");
+      const result = await response.json();
 
-      // Upload is finished; document preparation begins
-      setUploading(false);
-      setProcessing(true);
-      setMessage("Preparing document...");
-
-      try {
-        const response = await fetch("/api/documents/process", {
-          method: "POST",
-          headers: {
-            "Content-Type": "application/json",
-          },
-          body: JSON.stringify({
-            documentId: document.id,
-          }),
-        });
-
-        const result = await response.json();
-
-        if (!response.ok) {
-          console.error("Extraction error:", result.error);
-          setMessage("Document uploaded, but we couldn't prepare it.");
-        } else {
-          // console.log("Extracted document text:", result.text);
-          setMessage("");
-        }
-      } catch (error) {
-        console.error("Processing request error:", error);
-        setMessage("Document uploaded, but we couldn't prepare it.");
-      } finally {
-        setProcessing(false);
+      if (!response.ok) {
+        throw new Error(result.error || "Could not process the document.");
       }
+
+      // Processing completed successfully.
+      updateFile(document.id, {
+        status: "ready",
+      });
+
+      // Return the document ID only if processing succeeded.
+      return {
+        id: document.id,
+        name: file.name,
+      };
     } catch (error) {
-      console.error("Upload error:", error);
-      setMessage("Something went wrong while uploading.");
-    } finally {
-      setUploading(false);
+      console.error(`Upload or processing error for ${file.name}:`, error);
+
+      if (documentId) {
+        updateFile(documentId, {
+          status: "failed",
+        });
+      } else {
+        updateFile(temporaryId, {
+          status: "failed",
+        });
+      }
+
+      return null;
     }
   }
 
-  async function handleDelete(path: string) {
-    setDeletingPath(path);
-    setMessage("");
+  async function getOrCreateActiveChat(
+    userId: string,
+    title: string,
+  ): Promise<string> {
+    // Reuse the existing chat if one has already been created.
+    if (activeChatIdRef.current) {
+      return activeChatIdRef.current;
+    }
+
+    // If another upload is already creating a chat, wait for it.
+    if (chatCreationPromiseRef.current) {
+      return chatCreationPromiseRef.current;
+    }
+
+    // Otherwise, create the first chat for this page session.
+    chatCreationPromiseRef.current = (async () => {
+      const { data: chat, error } = await supabase
+        .from("chats")
+        .insert({
+          user_id: userId,
+          title,
+        })
+        .select("id")
+        .single();
+
+      if (error || !chat) {
+        throw error || new Error("Could not create chat.");
+      }
+
+      activeChatIdRef.current = chat.id;
+      setActiveChatId(chat.id);
+
+      console.log("Active chat created:", chat.id);
+
+      return chat.id;
+    })();
 
     try {
-      const file = uploadedFiles.find((f) => f.path === path);
+      return await chatCreationPromiseRef.current;
+    } catch (error) {
+      // Allow another successful upload to retry chat creation.
+      chatCreationPromiseRef.current = null;
+      throw error;
+    }
+  }
 
-      if (!file) throw new Error("Document not found.");
+  async function handleUploadFiles(files: File[]) {
+    // Upload and process all selected files independently.
+    const results = await Promise.all(files.map((file) => handleUpload(file)));
 
+    // Keep only successfully processed documents.
+    const successfulDocuments = results.filter(
+      (document): document is { id: string; name: string } => document !== null,
+    );
+
+    // Don't create a chat if every upload failed.
+    if (successfulDocuments.length === 0) {
+      return;
+    }
+
+    try {
+      // Get the currently logged-in user.
+      const {
+        data: { user },
+        error: userError,
+      } = await supabase.auth.getUser();
+
+      if (userError || !user) {
+        throw new Error("You must be logged in to create a chat.");
+      }
+
+      // Use a title based on the first successful upload.
+      const chatTitle =
+        successfulDocuments.length === 1
+          ? successfulDocuments[0].name
+          : `Chat about ${successfulDocuments.length} documents`;
+
+      // Get the existing chat or create the first chat for this session.
+      const chatId = await getOrCreateActiveChat(user.id, chatTitle);
+
+      // Attach the successfully processed documents to that chat.
+      const chatDocuments = successfulDocuments.map((document) => ({
+        chat_id: chatId,
+        document_id: document.id,
+        user_id: user.id,
+      }));
+
+      // console.log("Chat attachment diagnostics:", {
+      //   chatId,
+      //   userId: user.id,
+      //   documents: successfulDocuments,
+      // });
+
+      // const { data: existingChat, error: lookupError } = await supabase
+      //   .from("chats")
+      //   .select("id, user_id")
+      //   .eq("id", chatId)
+      //   .single();
+
+      // console.log("Chat lookup:", {
+      //   existingChat,
+      //   lookupError,
+      // });
+
+      const { error: attachError } = await supabase
+        .from("chat_documents")
+        .insert(chatDocuments);
+
+      if (attachError) {
+        throw attachError;
+      }
+
+      console.log("Documents attached to active chat:", chatId);
+    } catch (error) {
+      console.error("Chat creation or attachment error:", error);
+
+      setMessage(
+        "Your documents were processed, but we could not add them to a chat. Please try again.",
+      );
+    }
+  }
+
+  async function handleDelete(file: UploadedFile) {
+    setMessage("");
+
+    // If the upload failed before a database record was created,
+    // simply remove its temporary UI entry.
+    if (!file.path) {
+      setUploadedFiles((prev) => prev.filter((item) => item.id !== file.id));
+      return;
+    }
+
+    setDeletingPath(file.path);
+
+    try {
       const { error: storageError } = await supabase.storage
         .from("Documents")
-        .remove([path]);
+        .remove([file.path]);
 
       if (storageError) throw storageError;
 
@@ -157,7 +310,7 @@ export default function DocumentUpload() {
 
       if (dbError) throw dbError;
 
-      setUploadedFiles((prev) => prev.filter((f) => f.path !== path));
+      setUploadedFiles((prev) => prev.filter((item) => item.id !== file.id));
     } catch (error) {
       console.error("Delete error:", error);
       setMessage("Could not delete the document.");
@@ -166,87 +319,213 @@ export default function DocumentUpload() {
     }
   }
 
-  return (
-    // <section className="flex flex-col gap-6">
-    <div
-      onClick={() => inputRef.current?.click()}
-      onDragOver={(e) => e.preventDefault()}
-      onDrop={(e) => {
-        e.preventDefault();
-        const file = e.dataTransfer.files[0];
-        if (file) handleUpload(file);
-      }}
-      className="p-12 flex flex-col gap-4 items-center justify-center border-2 border-dashed border-gray-300 rounded-2xl cursor-pointer"
-    >
-      <IconBox>
-        <img src="/icons/dash-upload.svg" alt="Upload Document Icon" />
-      </IconBox>
-      <input
-        ref={inputRef}
-        type="file"
-        accept=".pdf,.txt,.docx"
-        hidden
-        onChange={(e) => {
-          const file = e.target.files?.[0];
-          if (file) handleUpload(file);
-          e.target.value = "";
-        }}
-      />
-      <div className="flex flex-col items-center justify-center gap-1">
-        <p className="font-medium text-base text-foreground">
-          Drag & drop your document here or click to browse
-        </p>
-        <p className="text-gray-500 text-base font-normal">
-          Supported formats: PDF, DOCX, TXT — up to 25 MB per file
-        </p>
-        <p className="text-gray-500 text-sm font-normal mt-6">
-          {uploading
-            ? "Uploading..."
-            : processing
-              ? "Preparing document..."
-              : message}
-        </p>
-        <div className="flex flex-col gap-3 mt-6">
-          {uploadedFiles.map((file) => (
-            <div
-              key={file.id}
-              className="flex items-center gap-3 p-4 border border-gray-200 rounded-lg"
-            >
-              <img
-                src="/icons/doc-icon.svg"
-                alt="Document"
-                className="w-6 h-6 dark:invert"
-              />
+  function getStatusLabel(status: UploadStatus) {
+    switch (status) {
+      case "uploading":
+        return "Uploading...";
+      case "processing":
+        return "Preparing document...";
+      case "ready":
+        return "Ready";
+      case "failed":
+        return "Processing failed";
+    }
+  }
 
-              <div className="flex flex-col">
-                <p className="text-sm font-medium text-foreground">
+  function getStatusColor(status: UploadStatus) {
+    switch (status) {
+      case "uploading":
+      case "processing":
+      case "ready":
+        return "bg-green-600";
+      case "failed":
+        return "bg-red-600";
+    }
+  }
+
+  function FileIcon({ name }: { name: string }) {
+    const extension = name.split(".").pop()?.toLowerCase();
+
+    if (extension === "pdf") {
+      return (
+        <svg viewBox="0 0 24 24" className="w-6 h-6 shrink-0">
+          <path
+            d="M5 2h9l5 5v14a1 1 0 0 1-1 1H5a1 1 0 0 1-1-1V3a1 1 0 0 1 1-1Z"
+            fill="#EF4444"
+          />
+          <path d="M14 2v5h5" fill="#FCA5A5" />
+          <text
+            x="12"
+            y="16"
+            textAnchor="middle"
+            fontSize="6"
+            fontWeight="bold"
+            fill="white"
+          >
+            PDF
+          </text>
+        </svg>
+      );
+    }
+
+    return (
+      <svg
+        viewBox="0 0 24 24"
+        className="w-6 h-6 shrink-0"
+        fill="none"
+        stroke="currentColor"
+        strokeWidth="1.7"
+      >
+        <path d="M6 2.75h8l5 5V21a1 1 0 0 1-1 1H6a1 1 0 0 1-1-1V3.75a1 1 0 0 1 1-1Z" />
+        <path d="M14 3v5h5M8 13h8M8 17h8" />
+      </svg>
+    );
+  }
+
+  function StatusIcon({ status }: { status: UploadStatus }) {
+    if (status === "ready") {
+      return (
+        <svg
+          viewBox="0 0 24 24"
+          className="w-4 h-4 text-green-500 shrink-0"
+          fill="none"
+          stroke="currentColor"
+          strokeWidth="2"
+        >
+          <circle cx="12" cy="12" r="9" />
+          <path d="m8 12 2.5 2.5L16 9" />
+        </svg>
+      );
+    }
+
+    if (status === "failed") {
+      return (
+        <svg
+          viewBox="0 0 24 24"
+          className="w-4 h-4 text-red-500 shrink-0"
+          fill="none"
+          stroke="currentColor"
+          strokeWidth="2"
+        >
+          <circle cx="12" cy="12" r="9" />
+          <path d="M12 8v5m0 3h.01" />
+        </svg>
+      );
+    }
+
+    return (
+      <svg
+        viewBox="0 0 24 24"
+        className="w-4 h-4 text-green-500 shrink-0 animate-spin"
+        fill="none"
+        stroke="currentColor"
+        strokeWidth="2"
+      >
+        <circle cx="12" cy="12" r="9" opacity=".25" />
+        <path d="M21 12a9 9 0 0 0-9-9" />
+      </svg>
+    );
+  }
+
+  return (
+    <section className="flex flex-col items-center justify-center">
+      <div
+        onClick={() => inputRef.current?.click()}
+        onDragOver={(e) => e.preventDefault()}
+        onDrop={(e) => {
+          e.preventDefault();
+          const files = Array.from(e.dataTransfer.files);
+          if (files.length) handleUploadFiles(files);
+        }}
+        className="p-12 w-full flex flex-col gap-4 items-center justify-center border-2 border-dashed border-gray-300 rounded-2xl cursor-pointer"
+      >
+        <IconBox>
+          <img src="/icons/dash-upload.svg" alt="Upload Document Icon" />
+        </IconBox>
+
+        <input
+          ref={inputRef}
+          type="file"
+          accept=".pdf,.txt,.docx"
+          multiple
+          hidden
+          onChange={(e) => {
+            const files = Array.from(e.target.files ?? []);
+            if (files.length) handleUploadFiles(files);
+            e.target.value = "";
+          }}
+        />
+
+        <div className="flex flex-col items-center justify-center gap-1">
+          <p className="font-medium text-base text-foreground">
+            Drag & drop your documents here or click to browse
+          </p>
+
+          <p className="text-gray-500 text-base font-normal">
+            Supported formats: PDF, DOCX, TXT — up to 25 MB per file
+          </p>
+
+          {message && <p className="text-red-500 text-sm mt-4">{message}</p>}
+        </div>
+      </div>
+
+      <div className="flex flex-col gap-3 mt-6 w-full">
+        {uploadedFiles.map((file) => (
+          <div key={file.id} className="flex flex-col gap-3 w-full">
+            {/* File information */}
+            <div className="flex items-center gap-3">
+              <FileIcon name={file.name} />
+
+              <div className="flex flex-col min-w-0">
+                <p className="text-sm font-semibold text-foreground truncate">
                   {file.name}
                 </p>
-                <p className="text-xs text-gray-500">
-                  {(file.size / 1024 / 1024).toFixed(2)} MB
+
+                <p
+                  className={`text-xs ${
+                    file.status === "failed" ? "text-red-500" : "text-green-500"
+                  }`}
+                >
+                  {getStatusLabel(file.status)}
                 </p>
               </div>
 
-              <span className="ml-auto text-sm text-green-600">
-                {uploading ? "..." : "Uploaded"}
-              </span>
-              <button
-                type="button"
-                onClick={(e) => {
-                  e.stopPropagation();
-                  handleDelete(file.path);
-                }}
-                disabled={deletingPath === file.path}
-                className="ml-2 text-gray-400 hover:text-red-500 disabled:opacity-50 cursor-pointer"
-                aria-label={`Delete ${file.name}`}
-              >
-                {deletingPath === file.path ? "..." : "×"}
-              </button>
+              <div className="ml-auto flex items-center gap-3">
+                <StatusIcon status={file.status} />
+
+                <button
+                  type="button"
+                  onClick={() => handleDelete(file)}
+                  disabled={
+                    file.status === "uploading" ||
+                    file.status === "processing" ||
+                    deletingPath === file.path
+                  }
+                  className="text-gray-400 hover:text-red-500 disabled:opacity-50 cursor-pointer"
+                  aria-label={`Delete ${file.name}`}
+                >
+                  {deletingPath === file.path ? "..." : "×"}
+                </button>
+              </div>
             </div>
-          ))}
-        </div>
+
+            {/* Progress bar */}
+            <div className="w-full h-[7px] bg-gray-200 dark:bg-gray-800 rounded-full overflow-hidden">
+              <div
+                className={`h-full rounded-full transition-all duration-500 ${getStatusColor(
+                  file.status,
+                )} ${
+                  file.status === "uploading"
+                    ? "w-1/3 animate-pulse"
+                    : file.status === "processing"
+                      ? "w-[45%] animate-pulse"
+                      : "w-full"
+                }`}
+              />
+            </div>
+          </div>
+        ))}
       </div>
-    </div>
-    // </section>
+    </section>
   );
 }
