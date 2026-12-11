@@ -378,7 +378,7 @@ export default function ChatMessages({
       </div>
 
       {/* Message input */}
-      <div className="w-full max-w-4xl mx-auto">
+      <div className="w-full max-w-4xl mx-auto shrink-0">
         <div className="border border-light-grey rounded-2xl bg-background p-3 transition-colors focus-within:border-foreground/30">
           <textarea
             value={input}

@@ -22,6 +22,7 @@ export async function generateAnswer(messages: OllamaMessage[]) {
       body: JSON.stringify({
         model: "qwen3:8b",
         messages,
+        think: false,
         stream: false,
       }),
     });
