@@ -1,7 +1,7 @@
 "use client";
 
 import Link from "next/link";
-import { useState, useEffect } from "react";
+import { useState, useEffect, useMemo } from "react";
 import { createClient } from "@/utils/supabase/client";
 import { usePathname } from "next/navigation";
 import Logo from "./Logo";
@@ -32,7 +32,7 @@ const navItems = [
 
 export default function DashboardSidebar() {
   const pathname = usePathname();
-  const supabase = createClient();
+  const supabase = useMemo(() => createClient(), []);
 
   const [recentChats, setRecentChats] = useState<
     { id: string; title: string }[]
@@ -52,89 +52,121 @@ export default function DashboardSidebar() {
       }
 
       setRecentChats(data ?? []);
+      console.log("Fetched recent chats:", data);
     }
 
     fetchRecentChats();
-  }, []);
+
+    // Refresh the list when a chat receives a new message.
+    window.addEventListener("chat-updated", fetchRecentChats);
+
+    return () => {
+      window.removeEventListener("chat-updated", fetchRecentChats);
+    };
+  }, [supabase, pathname]);
 
   return (
-    <aside className="w-84 p-4 shrink-0 flex flex-col justify-between min-h-[calc(100vh-2rem)]">
-      <div className="bg-background h-full flex flex-col gap-8">
-        <div>
+    <aside className="w-72 p-4 shrink-0 flex flex-col h-[calc(100vh-2rem)] sticky top-4 border-r border-light-grey">
+      <div className="flex flex-col flex-1 min-h-0">
+        {/* Logo */}
+        <div className="px-2">
           <Logo />
-
-          <nav className="mt-8">
-            <ul className="flex flex-col gap-2">
-              {navItems.map((item) => {
-                const isActive =
-                  pathname === item.href ||
-                  (item.href !== "/dashboard" &&
-                    pathname.startsWith(`${item.href}/`));
-
-                return (
-                  <li key={item.href}>
-                    <Link
-                      href={item.href}
-                      className={`group flex items-center gap-3 w-full py-3 px-2 rounded-lg text-sm transition-colors duration-150 ${
-                        isActive
-                          ? "bg-foreground text-background"
-                          : "text-foreground hover:bg-foreground hover:text-background"
-                      }`}
-                    >
-                      <img
-                        src={item.icon}
-                        alt=""
-                        className={`w-4 h-4 ${
-                          isActive
-                            ? "invert dark:invert-0"
-                            : "invert-0 group-hover:invert dark:invert dark:group-hover:invert-0"
-                        }`}
-                      />
-
-                      {item.label}
-                    </Link>
-
-                    {item.label === "Chats" && recentChats.length > 0 && (
-                      <div className="mt-4 ml-4">
-                        <ul className="flex flex-col gap-1">
-                          {recentChats.map((chat) => {
-                            const isChatActive =
-                              pathname === `/dashboard/chats/${chat.id}`;
-
-                            return (
-                              <li key={chat.id}>
-                                <Link
-                                  href={`/dashboard/chats/${chat.id}`}
-                                  title={chat.title}
-                                  className={`block truncate py-2 px-2 rounded-lg text-sm transition-colors ${
-                                    isChatActive
-                                      ? "bg-light-grey text-foreground"
-                                      : "text-foreground hover:bg-light-grey hover:text-foreground"
-                                  }`}
-                                >
-                                  {chat.title}
-                                </Link>
-                              </li>
-                            );
-                          })}
-                        </ul>
-
-                        <Link
-                          href="/dashboard/chats"
-                          className="block text-xs text-gray-400 hover:text-foreground mt-3 px-2"
-                        >
-                          View all chats
-                        </Link>
-                      </div>
-                    )}
-                  </li>
-                );
-              })}
-            </ul>
-          </nav>
         </div>
+
+        {/* Navigation */}
+        <nav className="mt-9">
+          <ul className="flex flex-col gap-1">
+            {navItems.map((item) => {
+              const isActive =
+                item.href === "/dashboard/chats"
+                  ? pathname === "/dashboard/chats"
+                  : pathname === item.href ||
+                    (item.href !== "/dashboard" &&
+                      pathname.startsWith(`${item.href}/`));
+
+              return (
+                <li key={item.href}>
+                  <Link
+                    href={item.href}
+                    className={`group flex items-center gap-3 w-full px-3 py-2.5 rounded-lg text-sm transition-colors ${
+                      isActive
+                        ? "bg-foreground text-background font-medium"
+                        : "text-foreground hover:bg-light-bg"
+                    }`}
+                  >
+                    <img
+                      src={item.icon}
+                      alt=""
+                      className={`w-[18px] h-[18px] shrink-0 ${
+                        isActive
+                          ? "invert dark:invert-0"
+                          : "invert-0 dark:invert"
+                      }`}
+                    />
+
+                    <span>{item.label}</span>
+                  </Link>
+
+                  {/* Recent chats subsection */}
+                  {item.label === "Chats" && recentChats.length > 0 && (
+                    <div className="mt-5 ml-3">
+                      <p className="px-3 mb-2 text-[10px] font-semibold tracking-wider text-description uppercase">
+                        Recent chats
+                      </p>
+
+                      <ul className="flex flex-col gap-1">
+                        {recentChats.map((chat) => {
+                          const isChatActive =
+                            pathname === `/dashboard/chats/${chat.id}`;
+
+                          return (
+                            <li key={chat.id}>
+                              <Link
+                                href={`/dashboard/chats/${chat.id}`}
+                                title={chat.title}
+                                className={`relative flex items-center min-w-0 py-2 px-3 rounded-lg text-[13px] transition-colors ${
+                                  isChatActive
+                                    ? "bg-light-grey text-foreground font-medium"
+                                    : "text-description hover:bg-light-bg hover:text-foreground"
+                                }`}
+                              >
+                                {isChatActive && (
+                                  <span className="absolute left-0 top-2 bottom-2 w-[3px] rounded-full bg-foreground" />
+                                )}
+
+                                <span className="truncate pl-1">
+                                  {chat.title}
+                                </span>
+                              </Link>
+                            </li>
+                          );
+                        })}
+                      </ul>
+
+                      <Link
+                        href="/dashboard/chats"
+                        className={`flex items-center gap-2 mt-2 px-3 py-2 text-xs transition-colors ${
+                          pathname === "/dashboard/chats"
+                            ? "text-foreground font-medium"
+                            : "text-description hover:text-foreground"
+                        }`}
+                      >
+                        View all chats
+                        <span aria-hidden="true">→</span>
+                      </Link>
+                    </div>
+                  )}
+                </li>
+              );
+            })}
+          </ul>
+        </nav>
       </div>
-      <ThemeSwitcher />
+
+      {/* Bottom section */}
+      <div className="pt-4 mt-4 border-t border-light-grey">
+        <ThemeSwitcher />
+      </div>
     </aside>
   );
 }

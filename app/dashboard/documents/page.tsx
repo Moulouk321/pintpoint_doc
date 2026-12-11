@@ -1,8 +1,9 @@
 "use client";
 
-import { useState, useEffect, useMemo } from "react";
+import { useState, useEffect, useMemo, useRef } from "react";
 import { createClient } from "@/utils/supabase/client";
 import type { SupabaseClient } from "@supabase/supabase-js";
+import { useRouter } from "next/navigation";
 
 type DocumentStatus = "uploaded" | "processing" | "ready" | "failed";
 
@@ -22,6 +23,9 @@ export default function DashboardDocuments() {
   const [loadingFiles, setLoadingFiles] = useState(true);
   const [deletingId, setDeletingId] = useState<string | null>(null);
   const [message, setMessage] = useState("");
+  const router = useRouter();
+  const [creatingChatId, setCreatingChatId] = useState<string | null>(null);
+  const creatingChatRef = useRef(false);
 
   useEffect(() => {
     async function fetchDocuments() {
@@ -151,11 +155,11 @@ export default function DashboardDocuments() {
           {file.status === "ready" && (
             <button
               type="button"
-              disabled
-              className="px-3 py-1.5 text-sm font-medium text-white bg-gray-400 rounded-lg opacity-70 cursor-not-allowed"
-              title="Chat functionality will be available soon."
+              onClick={() => handleStartChat(file)}
+              disabled={creatingChatId !== null}
+              className="px-3 py-1.5 text-sm font-medium text-white bg-foreground rounded-lg hover:opacity-90 disabled:opacity-50 disabled:cursor-not-allowed cursor-pointer"
             >
-              Chat
+              {creatingChatId === file.id ? "Creating chat..." : "Chat"}
             </button>
           )}
 
@@ -187,6 +191,59 @@ export default function DashboardDocuments() {
   );
 
   const failedFiles = uploadedFiles.filter((file) => file.status === "failed");
+
+  async function handleStartChat(file: UploadedFile) {
+    // Prevent duplicate requests
+    if (creatingChatRef.current) return;
+
+    creatingChatRef.current = true;
+    setCreatingChatId(file.id);
+    setMessage("");
+
+    try {
+      // 1. Get the current user
+      const {
+        data: { user },
+        error: userError,
+      } = await supabase.auth.getUser();
+
+      if (userError || !user) {
+        throw new Error("You must be logged in.");
+      }
+
+      // 2. Create a new chat
+      const { data: chat, error: chatError } = await supabase
+        .from("chats")
+        .insert({
+          user_id: user.id,
+          title: file.original_filename,
+        })
+        .select("id")
+        .single();
+
+      if (chatError) throw chatError;
+
+      // 3. Attach the selected document to the chat
+      const { error: attachError } = await supabase
+        .from("chat_documents")
+        .insert({
+          chat_id: chat.id,
+          document_id: file.id,
+          user_id: user.id,
+        });
+
+      if (attachError) throw attachError;
+
+      // 4. Navigate to the new chat
+      router.push(`/dashboard/chats/${chat.id}`);
+    } catch (error) {
+      console.error("Error creating chat:", error);
+      setMessage("Could not start a chat. Please try again.");
+    } finally {
+      creatingChatRef.current = false;
+      setCreatingChatId(null);
+    }
+  }
 
   return (
     <section className="flex flex-col gap-8">
