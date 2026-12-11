@@ -66,8 +66,27 @@ export default function DashboardSidebar() {
   }, [supabase, pathname]);
 
   return (
-    <aside className="w-72 p-4 shrink-0 flex flex-col h-[calc(100vh-2rem)] sticky top-4 border-r border-light-grey">
-      <div className="flex flex-col flex-1 min-h-0">
+    <aside className="w-full h-full p-4 flex flex-col bg-light-bg border-r border-light-grey">
+      <div className="flex justify-end lg:hidden">
+        <button
+          type="button"
+          onClick={() => window.dispatchEvent(new Event("close-sidebar"))}
+          aria-label="Close menu"
+          className="flex h-9 w-9 items-center justify-center rounded-lg transition hover:bg-light-grey"
+        >
+          <svg
+            className="h-5 w-5"
+            viewBox="0 0 24 24"
+            fill="none"
+            stroke="currentColor"
+            strokeWidth="1.8"
+            strokeLinecap="round"
+          >
+            <path d="m18 6-12 12M6 6l12 12" />
+          </svg>
+        </button>
+      </div>
+      <div className="flex flex-col flex-1 w-full h-full">
         {/* Logo */}
         <div className="px-2">
           <Logo />

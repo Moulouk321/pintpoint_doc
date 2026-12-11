@@ -52,102 +52,134 @@ export async function POST(request: Request) {
       return NextResponse.json({ error: "Chat not found." }, { status: 404 });
     }
 
-    // 4. Save the user's message
-    const { data: message, error: messageError } = await supabase
-      .from("chat_messages")
-      .insert({
-        chat_id: chatId,
-        role: "user",
-        content: content.trim(),
-      })
-      .select("id, role, content, created_at")
-      .single();
-
-    if (messageError) {
-      console.error("Error saving user message:", messageError);
-
-      return NextResponse.json(
-        { error: "Your message couldn't be saved." },
-        { status: 500 },
-      );
-    }
-
-    const { error: chatUpdateError } = await supabase
+    // 4. Mark the chat as generating
+    const { error: generationStartError } = await supabase
       .from("chats")
       .update({
+        generation_status: "generating",
         updated_at: new Date().toISOString(),
       })
       .eq("id", chatId)
       .eq("user_id", user.id);
 
-    if (chatUpdateError) {
-      console.error("Error updating chat timestamp:", chatUpdateError);
+    if (generationStartError) {
+      console.error("Error updating generation status:", generationStartError);
+
+      return NextResponse.json(
+        { error: "Could not start generating your response." },
+        { status: 500 },
+      );
     }
 
-    const embedding = await generateEmbedding(content.trim());
-
-    const retrievedChunks = await retrieveChunks(embedding, chatId, 5);
-
-    const history = await retrieveHistory(chatId, message.id, 10);
-
-    const messages = buildPrompt(retrievedChunks, history, content.trim());
-
-    const answer = await generateAnswer(messages);
-
-    // Extract source references used in the answer.
-    const sourceMatches = answer.matchAll(/\[Source\s+(\d+)\]/gi);
-
-    const citedSourceNumbers = [
-      ...new Set(Array.from(sourceMatches, (match) => Number(match[1]))),
-    ];
-
-    // Map source numbers back to the retrieved chunks.
-    const citations = citedSourceNumbers
-      .map((source) => {
-        const chunk = retrievedChunks[source - 1];
-
-        // Ignore references that don't correspond to a retrieved chunk.
-        if (!chunk) return null;
-
-        return {
-          source,
-          chunk_id: chunk.chunk_id,
-          document_id: chunk.document_id,
-          filename: chunk.original_filename,
-          page_number: chunk.page_number,
-        };
-      })
-      .filter((citation) => citation !== null);
-
-    const { data: assistantMessage, error: assistantMessageError } =
-      await supabase
+    try {
+      // 5. Save the user's message
+      const { data: message, error: messageError } = await supabase
         .from("chat_messages")
         .insert({
           chat_id: chatId,
-          role: "assistant",
-          content: answer,
-          metadata: {
-            citations,
-          },
+          role: "user",
+          content: content.trim(),
         })
-        .select("id, role, content, created_at, metadata")
+        .select("id, role, content, created_at")
         .single();
 
-    if (assistantMessageError) {
-      console.error("Error saving assistant message:", assistantMessageError);
-      throw assistantMessageError;
+      if (messageError) {
+        console.error("Error saving user message:", messageError);
+
+        return NextResponse.json(
+          { error: "Your message couldn't be saved." },
+          { status: 500 },
+        );
+      }
+
+      // 6. Generate the embedding and retrieve relevant context
+      const embedding = await generateEmbedding(content.trim());
+
+      const retrievedChunks = await retrieveChunks(embedding, chatId, 5);
+
+      const history = await retrieveHistory(chatId, message.id, 10);
+
+      const messages = buildPrompt(retrievedChunks, history, content.trim());
+
+      // 7. Generate the answer
+      const answer = await generateAnswer(messages);
+
+      // 8. Extract source references
+      const citedSourceNumbers = new Set<number>();
+
+      for (const match of answer.matchAll(/\[([^\]]+)\]/g)) {
+        const citationText = match[1];
+
+        // Only process brackets containing "Source" or "Sources".
+        if (!/\bsources?\b/i.test(citationText)) continue;
+
+        // Extract every source number inside the brackets.
+        const numbers = citationText.match(/\d+/g) ?? [];
+
+        for (const number of numbers) {
+          citedSourceNumbers.add(Number(number));
+        }
+      }
+
+      // 9. Map source numbers back to retrieved chunks
+      const citations = [...citedSourceNumbers]
+        .filter(
+          (source) =>
+            Number.isInteger(source) &&
+            source >= 1 &&
+            source <= retrievedChunks.length,
+        )
+        .map((source) => {
+          const chunk = retrievedChunks[source - 1];
+
+          return {
+            source,
+            chunk_id: chunk.chunk_id,
+            document_id: chunk.document_id,
+            filename: chunk.original_filename,
+            page_number: chunk.page_number,
+          };
+        });
+
+      // 10. Save the assistant's response
+      const { data: assistantMessage, error: assistantMessageError } =
+        await supabase
+          .from("chat_messages")
+          .insert({
+            chat_id: chatId,
+            role: "assistant",
+            content: answer,
+            metadata: {
+              citations,
+            },
+          })
+          .select("id, role, content, created_at, metadata")
+          .single();
+
+      if (assistantMessageError) {
+        console.error("Error saving assistant message:", assistantMessageError);
+
+        throw assistantMessageError;
+      }
+
+      return NextResponse.json({
+        message,
+        assistantMessage,
+      });
+    } finally {
+      // 11. Always reset the generation status
+      const { error: generationEndError } = await supabase
+        .from("chats")
+        .update({
+          generation_status: "idle",
+        })
+        .eq("id", chatId)
+        .eq("user_id", user.id);
+
+      if (generationEndError) {
+        console.error("Error resetting generation status:", generationEndError);
+      }
     }
-
-    // console.log("Current question:", content.trim());
-    // console.log("Retrieved history:", history);
-    // console.log("Retrieved chunks:", retrievedChunks);
-
-    // console.log("Generated answer:", answer);
-
-    return NextResponse.json({
-      message,
-      assistantMessage,
-    });
   } catch (error) {
     console.error("Chat API error:", error);
 

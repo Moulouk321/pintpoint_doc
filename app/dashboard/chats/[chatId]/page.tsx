@@ -26,8 +26,9 @@ export default async function ChatPage({ params }: ChatPageProps) {
   // Fetch the requested chat.
   const { data: chat, error: chatError } = await supabase
     .from("chats")
-    .select("id, title")
+    .select("id, title, generation_status")
     .eq("id", chatId)
+    .eq("user_id", user.id)
     .single();
 
   if (chatError || !chat) {
@@ -144,7 +145,11 @@ export default async function ChatPage({ params }: ChatPageProps) {
 
       {/* Conversation */}
       <div className="flex-1 min-h-0">
-        <ChatMessages chatId={chatId} initialMessages={messages ?? []} />
+        <ChatMessages
+          chatId={chatId}
+          initialMessages={messages ?? []}
+          initialGenerationStatus={chat.generation_status}
+        />
       </div>
     </div>
   );

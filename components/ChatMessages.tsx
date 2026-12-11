@@ -1,6 +1,10 @@
 "use client";
 
 import { useState, useEffect, useRef } from "react";
+import { useRouter } from "next/navigation";
+import { createClient } from "@/utils/supabase/client";
+import ReactMarkdown from "react-markdown";
+import remarkGfm from "remark-gfm";
 
 type Citation = {
   source: number;
@@ -23,17 +27,55 @@ type Message = {
 type ChatMessagesProps = {
   chatId: string;
   initialMessages: Message[];
+  initialGenerationStatus: "idle" | "generating";
 };
+
+function FormattedMessage({ content }: { content: string }) {
+  return (
+    <div
+      className="
+        text-sm leading-7 break-words
+        [&_p]:my-2
+        [&_p:first-child]:mt-0
+        [&_p:last-child]:mb-0
+        [&_h1]:text-xl [&_h1]:font-semibold [&_h1]:mt-5 [&_h1]:mb-2
+        [&_h2]:text-lg [&_h2]:font-semibold [&_h2]:mt-4 [&_h2]:mb-2
+        [&_h3]:text-base [&_h3]:font-semibold [&_h3]:mt-4 [&_h3]:mb-1
+        [&_strong]:font-semibold
+        [&_ul]:list-disc [&_ul]:pl-6 [&_ul]:my-3
+        [&_ol]:list-decimal [&_ol]:pl-6 [&_ol]:my-3
+        [&_li]:my-1
+        [&_blockquote]:border-l-2 [&_blockquote]:border-light-grey [&_blockquote]:pl-4 [&_blockquote]:my-3
+        [&_a]:underline [&_a]:underline-offset-2
+        [&_pre]:overflow-x-auto [&_pre]:rounded-xl [&_pre]:bg-neutral-900 [&_pre]:text-neutral-100 [&_pre]:p-4 [&_pre]:my-3
+        [&_code]:rounded [&_code]:bg-light-bg [&_code]:px-1 [&_code]:py-0.5 [&_code]:text-[0.85em]
+        [&_pre_code]:bg-transparent [&_pre_code]:p-0 [&_pre_code]:text-inherit
+        [&_table]:w-full [&_table]:text-sm [&_table]:my-3
+        [&_th]:font-semibold [&_th]:text-left [&_th]:border [&_th]:border-light-grey [&_th]:p-2
+        [&_td]:border [&_td]:border-light-grey [&_td]:p-2
+        [&_hr]:border-light-grey [&_hr]:my-4
+      "
+    >
+      <ReactMarkdown remarkPlugins={[remarkGfm]}>{content}</ReactMarkdown>
+    </div>
+  );
+}
 
 export default function ChatMessages({
   chatId,
   initialMessages,
+  initialGenerationStatus,
 }: ChatMessagesProps) {
   const [messages, setMessages] = useState<Message[]>(initialMessages);
   const [input, setInput] = useState("");
   const [isSending, setIsSending] = useState(false);
   const [errorMessage, setErrorMessage] = useState("");
   const messagesContainerRef = useRef<HTMLDivElement>(null);
+  const [generationStatus, setGenerationStatus] = useState<
+    "idle" | "generating"
+  >(initialGenerationStatus);
+  const isGenerating = isSending || generationStatus === "generating";
+  const router = useRouter();
 
   useEffect(() => {
     const container = messagesContainerRef.current;
@@ -49,6 +91,69 @@ export default function ChatMessages({
   useEffect(() => {
     setMessages(initialMessages);
   }, [initialMessages]);
+
+  useEffect(() => {
+    router.refresh();
+  }, [chatId, router]);
+  useEffect(() => {
+    setGenerationStatus(initialGenerationStatus);
+  }, [initialGenerationStatus]);
+
+  useEffect(() => {
+    const supabase = createClient();
+
+    const channel = supabase
+      .channel(`chat-${chatId}`)
+      // Listen for generation status changes
+      .on(
+        "postgres_changes",
+        {
+          event: "UPDATE",
+          schema: "public",
+          table: "chats",
+          filter: `id=eq.${chatId}`,
+        },
+        (payload) => {
+          const updatedChat = payload.new as {
+            generation_status: "idle" | "generating";
+          };
+
+          setGenerationStatus(updatedChat.generation_status);
+        },
+      )
+      // Listen for new assistant messages
+      .on(
+        "postgres_changes",
+        {
+          event: "INSERT",
+          schema: "public",
+          table: "chat_messages",
+          filter: `chat_id=eq.${chatId}`,
+        },
+        (payload) => {
+          const newMessage = payload.new as Message;
+
+          // We only add assistant messages here.
+          // User messages are already handled by handleSendMessage.
+          if (newMessage.role !== "assistant") return;
+
+          setMessages((prev) => {
+            // Prevent duplicate messages if the API response
+            // and Realtime event both deliver the same message.
+            if (prev.some((message) => message.id === newMessage.id)) {
+              return prev;
+            }
+
+            return [...prev, newMessage];
+          });
+        },
+      )
+      .subscribe();
+
+    return () => {
+      supabase.removeChannel(channel);
+    };
+  }, [chatId]);
 
   async function handleSendMessage() {
     const content = input.trim();
@@ -86,12 +191,22 @@ export default function ChatMessages({
         throw new Error(result.error || "Could not send the message.");
       }
 
-      setMessages((prev) => [
-        ...prev.map((message) =>
+      setMessages((prev) => {
+        const updatedMessages = prev.map((message) =>
           message.id === temporaryMessage.id ? result.message : message,
-        ),
-        result.assistantMessage,
-      ]);
+        );
+
+        // Realtime may have already added this assistant message.
+        if (
+          updatedMessages.some(
+            (message) => message.id === result.assistantMessage.id,
+          )
+        ) {
+          return updatedMessages;
+        }
+
+        return [...updatedMessages, result.assistantMessage];
+      });
       window.dispatchEvent(new Event("chat-updated"));
     } catch (error) {
       console.error("Error sending message:", error);
@@ -108,7 +223,7 @@ export default function ChatMessages({
   }
 
   return (
-    <div className="flex flex-col h-full min-h-0 gap-4">
+    <div className="flex flex-col h-full min-h-0 gap-4 justify-between">
       {/* Messages */}
       <div
         ref={messagesContainerRef}
@@ -119,7 +234,7 @@ export default function ChatMessages({
             <div className="flex flex-col items-center justify-center text-center py-16 gap-3">
               <div className="w-12 h-12 rounded-2xl bg-light-bg border border-light-grey flex items-center justify-center">
                 <img
-                  src="/icons/document-icon.svg"
+                  src="/icons/doc-icon.svg"
                   alt=""
                   className="w-6 h-6 opacity-60"
                 />
@@ -145,9 +260,7 @@ export default function ChatMessages({
               {message.role === "user" ? (
                 /* User message */
                 <div className="max-w-[85%] sm:max-w-[75%] rounded-2xl rounded-br-md bg-light-grey px-4 py-3">
-                  <p className="text-sm leading-7 whitespace-pre-wrap break-words">
-                    {message.content}
-                  </p>
+                  <FormattedMessage content={message.content} />
                 </div>
               ) : (
                 /* Assistant message */
@@ -161,9 +274,7 @@ export default function ChatMessages({
                   </div>
 
                   <div className="pl-10">
-                    <p className="text-sm leading-7 whitespace-pre-wrap break-words">
-                      {message.content}
-                    </p>
+                    <FormattedMessage content={message.content} />
 
                     {message.metadata?.citations &&
                       message.metadata.citations.length > 0 && (
@@ -192,7 +303,7 @@ export default function ChatMessages({
                                 {/* Document icon */}
                                 <div className="flex shrink-0 items-center justify-center w-9 h-9 rounded-lg bg-background border border-light-grey">
                                   <img
-                                    src="/icons/document-icon.svg"
+                                    src="/icons/doc-icon.svg"
                                     alt=""
                                     className="w-4 h-4 opacity-60"
                                   />
@@ -230,7 +341,7 @@ export default function ChatMessages({
           ))}
 
           {/* Loading state */}
-          {isSending && (
+          {isGenerating && (
             <div className="flex justify-start w-full">
               <div className="w-full max-w-[90%] flex flex-col gap-3">
                 <div className="flex items-center gap-2">
@@ -281,7 +392,7 @@ export default function ChatMessages({
             placeholder="Ask a question about your documents..."
             className="w-full resize-none outline-none bg-transparent text-sm leading-6 placeholder:text-description min-h-[56px] max-h-40 overflow-y-auto"
             rows={2}
-            disabled={isSending}
+            disabled={isGenerating}
           />
 
           <div className="flex items-center justify-between mt-2">
@@ -292,7 +403,7 @@ export default function ChatMessages({
             <button
               type="button"
               onClick={handleSendMessage}
-              disabled={isSending || !input.trim()}
+              disabled={isGenerating}
               aria-label="Send message"
               className="cursor-pointer bg-foreground text-background w-10 h-10 rounded-xl flex items-center justify-center transition-opacity hover:opacity-80 disabled:opacity-30 disabled:cursor-not-allowed"
             >
