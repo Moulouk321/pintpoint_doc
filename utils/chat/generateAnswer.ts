@@ -58,6 +58,11 @@ type CloudflareResponse = {
   success: boolean;
   result?: {
     response?: string;
+    choices?: Array<{
+      message?: {
+        content?: string | null;
+      };
+    }>;
   };
   errors?: Array<{
     message: string;
@@ -83,6 +88,9 @@ export async function generateAnswer(messages: OllamaMessage[]) {
             messages,
             max_tokens: 2048,
             temperature: 0.3,
+            chat_template_kwargs: {
+              enable_thinking: false,
+            },
           }),
         },
       );
@@ -97,13 +105,20 @@ export async function generateAnswer(messages: OllamaMessage[]) {
         );
       }
 
-      const answer = result.result?.response;
+      const answer =
+        result.result?.response ??
+        result.result?.choices?.[0]?.message?.content;
 
-      if (!answer) {
+      if (typeof answer !== "string" || !answer.trim()) {
+        console.error(
+          "Unexpected Cloudflare response:",
+          JSON.stringify(result, null, 2),
+        );
+
         throw new Error("Cloudflare returned an empty answer.");
       }
 
-      return answer;
+      return answer.trim();
     }
 
     // Local development: Ollama
