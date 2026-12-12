@@ -1,6 +1,6 @@
 import "server-only";
 
-const OLLAMA_URL = "http://localhost:11434";
+const OLLAMA_URL = process.env.OLLAMA_BASE_URL;
 
 export async function generateEmbedding(text: string): Promise<number[]> {
   const response = await fetch(`${OLLAMA_URL}/api/embed`, {

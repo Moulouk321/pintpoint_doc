@@ -9,7 +9,7 @@
 import fs from "node:fs";
 import path from "node:path";
 
-const OLLAMA_URL = "http://localhost:11434/api/chat";
+const OLLAMA_URL = `${process.env.OLLAMA_BASE_URL}/api/chat`;
 
 // Keep these IDENTICAL to your app's /api/chat route so results are comparable.
 const SYSTEM_PROMPT = `You answer questions about a document.

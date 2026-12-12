@@ -1,5 +1,5 @@
 export async function generateEmbedding(text: string) {
-  const response = await fetch("http://localhost:11434/api/embed", {
+  const response = await fetch(`${process.env.OLLAMA_BASE_URL}/api/embed`, {
     method: "POST",
     headers: {
       "Content-Type": "application/json",
