@@ -126,7 +126,7 @@ export default function Home() {
             </div>
           </section>
 
-          <section className="signup bg-foreground px-40 py-16 rounded-3xl flex flex-col items-center justify-center gap-8 my-12">
+          <section className="signup bg-foreground px-10 lg:px-40 sm:px-20 py-16 rounded-3xl flex flex-col items-center justify-center gap-8 my-12">
             <h2 className="text-3xl font-semibold text-background">
               Start Chatting With Your Documents Today
             </h2>
