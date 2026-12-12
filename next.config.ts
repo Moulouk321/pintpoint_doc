@@ -1,10 +1,13 @@
 import type { NextConfig } from "next";
 
 const nextConfig: NextConfig = {
-  /* config options here */
   serverExternalPackages: ["pdfjs-dist"],
+
   outputFileTracingIncludes: {
-    "/api/documents/process": ["./models/qwen-tokenizer/*.json"],
+    "/api/documents/process": [
+      "./models/qwen-tokenizer/*.json",
+      "./node_modules/pdfjs-dist/legacy/build/pdf.worker.mjs",
+    ],
   },
 };
 
