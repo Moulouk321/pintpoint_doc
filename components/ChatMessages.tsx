@@ -3,6 +3,7 @@
 import { useState, useEffect, useRef } from "react";
 import { useRouter } from "next/navigation";
 import { createClient } from "@/utils/supabase/client";
+
 import ReactMarkdown from "react-markdown";
 import remarkGfm from "remark-gfm";
 
@@ -66,6 +67,10 @@ export default function ChatMessages({
   initialMessages,
   initialGenerationStatus,
 }: ChatMessagesProps) {
+  const fileInputRef = useRef<HTMLInputElement>(null);
+
+  const [isAttaching, setIsAttaching] = useState(false);
+  const [attachmentMessage, setAttachmentMessage] = useState("");
   const [messages, setMessages] = useState<Message[]>(initialMessages);
   const [input, setInput] = useState("");
   const [isSending, setIsSending] = useState(false);
@@ -75,6 +80,7 @@ export default function ChatMessages({
     "idle" | "generating"
   >(initialGenerationStatus);
   const isGenerating = isSending || generationStatus === "generating";
+  const supabase = createClient();
   const router = useRouter();
 
   useEffect(() => {
@@ -154,6 +160,128 @@ export default function ChatMessages({
       supabase.removeChannel(channel);
     };
   }, [chatId]);
+
+  async function handleAttachFiles(files: File[]) {
+    if (isAttaching || files.length === 0) return;
+
+    setIsAttaching(true);
+    setAttachmentMessage("");
+
+    let attachedCount = 0;
+    const failedFiles: string[] = [];
+
+    try {
+      const {
+        data: { user },
+        error: userError,
+      } = await createClient().auth.getUser();
+
+      if (userError || !user) {
+        throw new Error("You must be logged in to attach documents.");
+      }
+
+      // Process files sequentially.
+      for (const file of files) {
+        let filePath: string | null = null;
+
+        try {
+          const MAX_FILE_SIZE = 25 * 1024 * 1024;
+
+          if (file.size > MAX_FILE_SIZE) {
+            throw new Error("File must be 25 MB or smaller.");
+          }
+
+          const extension = file.name.split(".").pop()?.toLowerCase();
+          const allowedExtensions = ["pdf", "txt", "docx"];
+
+          if (!extension || !allowedExtensions.includes(extension)) {
+            throw new Error("Only PDF, TXT, and DOCX files are supported.");
+          }
+
+          // 1. Upload the file to Supabase Storage.
+          filePath = `${user.id}/${crypto.randomUUID()}.${extension}`;
+
+          const { error: storageError } = await supabase.storage
+            .from("Documents")
+            .upload(filePath, file);
+
+          if (storageError) throw storageError;
+
+          // 2. Create the document record.
+          const { data: document, error: documentError } = await supabase
+            .from("documents")
+            .insert({
+              user_id: user.id,
+              original_filename: file.name,
+              storage_path: filePath,
+              mime_type: file.type || "application/octet-stream",
+              file_size_bytes: file.size,
+            })
+            .select("id")
+            .single();
+
+          if (documentError) {
+            await supabase.storage.from("Documents").remove([filePath]);
+            filePath = null;
+            throw documentError;
+          }
+
+          // 3. Process the document using your existing API.
+          const response = await fetch("/api/documents/process", {
+            method: "POST",
+            headers: {
+              "Content-Type": "application/json",
+            },
+            body: JSON.stringify({
+              documentId: document.id,
+            }),
+          });
+
+          const result = await response.json();
+
+          if (!response.ok) {
+            throw new Error(result.error || "Document processing failed.");
+          }
+
+          // 4. Attach the processed document to THIS chat.
+          const { error: attachError } = await supabase
+            .from("chat_documents")
+            .insert({
+              chat_id: chatId,
+              document_id: document.id,
+              user_id: user.id,
+            });
+
+          if (attachError) throw attachError;
+
+          attachedCount++;
+        } catch (error) {
+          console.error(`Could not attach ${file.name}:`, error);
+          failedFiles.push(file.name);
+        }
+      }
+
+      if (attachedCount > 0) {
+        router.refresh();
+        window.dispatchEvent(new Event("chat-updated"));
+      }
+
+      if (failedFiles.length === 0) {
+        setAttachmentMessage(
+          `${attachedCount} document${attachedCount === 1 ? "" : "s"} attached successfully.`,
+        );
+      } else {
+        setAttachmentMessage(
+          `${attachedCount} attached successfully. Failed: ${failedFiles.join(", ")}`,
+        );
+      }
+    } catch (error) {
+      console.error("Attachment error:", error);
+      setAttachmentMessage("Could not attach documents. Please try again.");
+    } finally {
+      setIsAttaching(false);
+    }
+  }
 
   async function handleSendMessage() {
     const content = input.trim();
@@ -380,6 +508,22 @@ export default function ChatMessages({
       {/* Message input */}
       <div className="w-full max-w-4xl mx-auto shrink-0">
         <div className="border border-light-grey rounded-2xl bg-background p-3 transition-colors focus-within:border-foreground/30">
+          <input
+            ref={fileInputRef}
+            type="file"
+            accept=".pdf,.txt,.docx"
+            multiple
+            hidden
+            onChange={(e) => {
+              const files = Array.from(e.target.files ?? []);
+
+              if (files.length) {
+                handleAttachFiles(files);
+              }
+
+              e.target.value = "";
+            }}
+          />
           <textarea
             value={input}
             onChange={(e) => setInput(e.target.value)}
@@ -392,18 +536,42 @@ export default function ChatMessages({
             placeholder="Ask a question about your documents..."
             className="w-full resize-none outline-none bg-transparent text-sm leading-6 placeholder:text-description min-h-[56px] max-h-40 overflow-y-auto"
             rows={2}
-            disabled={isGenerating}
+            disabled={isGenerating || isAttaching}
           />
 
           <div className="flex items-center justify-between mt-2">
-            <span className="text-xs text-description">
-              Press Enter to send · Shift + Enter for a new line
-            </span>
+            <div className="flex items-center gap-3">
+              <button
+                type="button"
+                onClick={() => fileInputRef.current?.click()}
+                disabled={isGenerating || isAttaching}
+                aria-label="Attach documents"
+                className="flex items-center justify-center w-9 h-9 rounded-lg text-description hover:bg-light-bg transition-colors disabled:opacity-40 cursor-pointer"
+              >
+                <svg
+                  viewBox="0 0 24 24"
+                  className="w-5 h-5"
+                  fill="none"
+                  stroke="currentColor"
+                  strokeWidth="1.7"
+                  strokeLinecap="round"
+                  strokeLinejoin="round"
+                >
+                  <path d="m21.4 11.1-8.5 8.5a5 5 0 0 1-7.1-7.1l9.2-9.2a3.3 3.3 0 0 1 4.7 4.7l-9.2 9.2a1.7 1.7 0 0 1-2.4-2.4l8.5-8.5" />
+                </svg>
+              </button>
+
+              <span className="text-xs text-description">
+                {isAttaching
+                  ? "Attaching documents..."
+                  : "Press Enter to send · Shift + Enter for a new line"}
+              </span>
+            </div>
 
             <button
               type="button"
               onClick={handleSendMessage}
-              disabled={isGenerating}
+              disabled={isGenerating || isAttaching}
               aria-label="Send message"
               className="cursor-pointer bg-foreground text-background w-10 h-10 rounded-xl flex items-center justify-center transition-opacity hover:opacity-80 disabled:opacity-30 disabled:cursor-not-allowed"
             >
@@ -411,6 +579,11 @@ export default function ChatMessages({
             </button>
           </div>
         </div>
+        {attachmentMessage && (
+          <p className="text-xs text-description mt-2" role="status">
+            {attachmentMessage}
+          </p>
+        )}
       </div>
     </div>
   );

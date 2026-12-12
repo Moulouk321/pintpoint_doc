@@ -5,6 +5,7 @@ type IconCardProps = {
   title: String;
   description: String;
   align?: "left" | "center" | "right";
+  value?: number;
 };
 
 export default function IconCard({
@@ -12,6 +13,7 @@ export default function IconCard({
   title,
   description,
   align,
+  value,
 }: IconCardProps) {
   return (
     <div
@@ -19,6 +21,11 @@ export default function IconCard({
     >
       <div className="text-4xl">{icon}</div>
       <h3 className="text-2xl font-semibold capitalize">{title}</h3>
+      {value !== undefined && (
+        <p className="text-3xl font-semibold text-foreground">
+          {value.toLocaleString()}
+        </p>
+      )}
       <p className="text-base text-gray-500">{description}</p>
     </div>
   );

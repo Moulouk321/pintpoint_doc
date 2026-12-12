@@ -157,9 +157,14 @@ export default function DashboardDocuments() {
               type="button"
               onClick={() => handleStartChat(file)}
               disabled={creatingChatId !== null}
-              className="px-3 py-1.5 text-sm font-medium text-white bg-foreground rounded-lg hover:opacity-90 disabled:opacity-50 disabled:cursor-not-allowed cursor-pointer"
+              className="px-3 py-1.5 disabled:opacity-50 disabled:cursor-not-allowed cursor-pointer"
             >
-              {creatingChatId === file.id ? "Creating chat..." : "Chat"}
+              {/* {creatingChatId === file.id ? "Creating chat..." : "Chat"} */}
+              <img
+                src="/icons/chat-icon.svg"
+                alt="Chat Icon"
+                className="h-3 w-3 dark:invert"
+              />
             </button>
           )}
 
@@ -167,9 +172,23 @@ export default function DashboardDocuments() {
             type="button"
             onClick={() => handleDelete(file)}
             disabled={deletingId === file.id}
-            className="px-3 py-1.5 text-sm font-medium text-foreground border border-gray-200 rounded-lg hover:bg-gray-50 hover:text-red-500 disabled:opacity-50 cursor-pointer"
+            className="px-3 py-1.5 disabled:opacity-50 cursor-pointer"
           >
-            {deletingId === file.id ? "Deleting..." : "Delete"}
+            {/* {deletingId === file.id ? "Deleting..." : "Delete"} */}
+            <svg
+              className="h-4 w-4"
+              viewBox="0 0 24 24"
+              fill="none"
+              stroke="red"
+              strokeWidth="1.7"
+              strokeLinecap="round"
+              strokeLinejoin="round"
+            >
+              <path d="M3 6h18" />
+              <path d="M8 6V4h8v2" />
+              <path d="m19 6-1 14H6L5 6" />
+              <path d="M10 11v5M14 11v5" />
+            </svg>
           </button>
         </div>
       </div>

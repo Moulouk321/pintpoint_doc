@@ -54,7 +54,7 @@ export default function DashboardLayoutClient({
       </div>
 
       {/* Main content */}
-      <main className="flex-1 min-w-0 bg-white min-h-0 overflow-hidden dark:bg-background">
+      <main className="flex-1 min-w-0 bg-white min-h-0 overflow-y-auto dark:bg-background">
         {/* Mobile header */}
         <header className="sticky top-0 z-30 flex h-14 items-center border-b border-light-grey bg-white px-4 dark:bg-background lg:hidden">
           <button
@@ -76,8 +76,8 @@ export default function DashboardLayoutClient({
           </button>
         </header>
 
-        <div className="p-4 sm:p-6 lg:p-8 h-[94vh] lg:h-full">
-          <div className="w-full h-full min-h-0 flex flex-col">{children}</div>
+        <div className="p-4 sm:p-6 lg:p-8 min-h-full">
+          <div className="w-full max-w-6xl mx-auto min-h-full">{children}</div>
         </div>
       </main>
     </div>

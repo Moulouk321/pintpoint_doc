@@ -211,6 +211,27 @@ export default function DocumentUpload() {
     }
   }
 
+  function generateChatTitle(documents: { id: string; name: string }[]) {
+    const names = documents.map((document) =>
+      document.name
+        .replace(/\.[^/.]+$/, "")
+        .replace(/[_-]+/g, " ")
+        .trim(),
+    );
+
+    let title = "";
+
+    if (names.length === 1) {
+      title = names[0];
+    } else if (names.length === 2) {
+      title = `${names[0]} + ${names[1]}`;
+    } else {
+      title = `${names[0]}, ${names[1]} + ${names.length - 2} more`;
+    }
+
+    return title.length > 60 ? `${title.slice(0, 57)}...` : title;
+  }
+
   async function handleUploadFiles(files: File[]) {
     // Upload and process all selected files independently.
     const results = await Promise.all(files.map((file) => handleUpload(file)));
@@ -237,10 +258,7 @@ export default function DocumentUpload() {
       }
 
       // Use a title based on the first successful upload.
-      const chatTitle =
-        successfulDocuments.length === 1
-          ? successfulDocuments[0].name
-          : `Chat about ${successfulDocuments.length} documents`;
+      const chatTitle = generateChatTitle(successfulDocuments);
 
       // Get the existing chat or create the first chat for this session.
       const chatId = await getOrCreateActiveChat(user.id, chatTitle);
