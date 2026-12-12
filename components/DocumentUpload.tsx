@@ -27,6 +27,7 @@ export default function DocumentUpload() {
   const chatCreationPromiseRef = useRef<Promise<string> | null>(null);
   const [activeChatId, setActiveChatId] = useState<string | null>(null);
   const [chatReady, setChatReady] = useState(false);
+  const [openingChat, setOpeningChat] = useState(false);
 
   function updateFile(id: string, updates: Partial<UploadedFile>) {
     setUploadedFiles((prev) =>
@@ -462,7 +463,11 @@ export default function DocumentUpload() {
         className="p-12 w-full flex flex-col gap-4 items-center justify-center border-2 border-dashed border-gray-300 rounded-2xl cursor-pointer"
       >
         <IconBox>
-          <img src="/icons/dash-upload.svg" alt="Upload Document Icon" />
+          <img
+            src="/icons/dash-upload.svg"
+            alt="Upload Document Icon"
+            className="dark:invert"
+          />
         </IconBox>
 
         <input
@@ -547,15 +552,23 @@ export default function DocumentUpload() {
             </div>
           </div>
         ))}
-        {chatReady && activeChatId && (
-          <button
-            type="button"
-            onClick={() => router.push(`/dashboard/chats/${activeChatId}`)}
-            className="mt-8 px-6 py-3 rounded-lg bg-foreground text-background font-medium hover:opacity-90 transition-opacity max-w-62 ml-auto cursor-pointer"
-          >
-            Start chatting
-          </button>
-        )}
+        {chatReady &&
+          activeChatId &&
+          uploadedFiles.some((file) => file.status === "ready") && (
+            <button
+              type="button"
+              disabled={openingChat}
+              onClick={() => {
+                if (openingChat) return;
+
+                setOpeningChat(true);
+                router.push(`/dashboard/chats/${activeChatId}`);
+              }}
+              className="mt-8 px-6 py-3 rounded-lg bg-foreground text-background font-medium hover:opacity-90 transition-opacity max-w-62 ml-auto cursor-pointer disabled:opacity-50 disabled:cursor-not-allowed"
+            >
+              {openingChat ? "Opening chat..." : "Start chatting"}
+            </button>
+          )}
       </div>
     </section>
   );

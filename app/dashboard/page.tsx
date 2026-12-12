@@ -79,65 +79,6 @@ export default async function DashboardPage() {
     });
   }
 
-  const stats = [
-    {
-      title: "Total documents",
-      count: totalDocuments ?? 0,
-      description: "Documents in your knowledge base",
-      icon: (
-        <svg
-          className="h-5 w-5 text-foreground"
-          viewBox="0 0 24 24"
-          fill="none"
-          stroke="currentColor"
-          strokeWidth="1.7"
-          strokeLinecap="round"
-          strokeLinejoin="round"
-        >
-          <path d="M6 2.75h8l5 5V21a1 1 0 0 1-1 1H6a1 1 0 0 1-1-1V3.75a1 1 0 0 1 1-1Z" />
-          <path d="M14 3v5h5M8 13h8M8 17h8" />
-        </svg>
-      ),
-    },
-    {
-      title: "Conversations",
-      count: totalChats ?? 0,
-      description: "Your total conversations",
-      icon: (
-        <svg
-          className="h-5 w-5 text-foreground"
-          viewBox="0 0 24 24"
-          fill="none"
-          stroke="currentColor"
-          strokeWidth="1.7"
-          strokeLinecap="round"
-          strokeLinejoin="round"
-        >
-          <path d="M21 11.5a8.4 8.4 0 0 1-.9 3.8 8.5 8.5 0 0 1-7.6 4.7 8.4 8.4 0 0 1-3.8-.9L3 21l1.9-5.7a8.4 8.4 0 0 1-.9-3.8 8.5 8.5 0 0 1 4.7-7.6 8.4 8.4 0 0 1 3.8-.9h.5a8.5 8.5 0 0 1 8 8v.5Z" />
-        </svg>
-      ),
-    },
-    {
-      title: "Ready documents",
-      count: readyDocuments ?? 0,
-      description: "Documents ready to chat with",
-      icon: (
-        <svg
-          className="h-5 w-5 text-foreground"
-          viewBox="0 0 24 24"
-          fill="none"
-          stroke="currentColor"
-          strokeWidth="1.7"
-          strokeLinecap="round"
-          strokeLinejoin="round"
-        >
-          <circle cx="12" cy="12" r="9" />
-          <path d="m8 12 2.5 2.5L16 9" />
-        </svg>
-      ),
-    },
-  ];
-
   return (
     <div className="w-full">
       {/* Welcome */}
@@ -164,7 +105,7 @@ export default async function DashboardPage() {
                 <img
                   src="/icons/doc-icon.svg"
                   alt="Document Icon"
-                  className="h-6 w-6"
+                  className="h-6 w-6 dark:invert"
                 />
               </IconBox>
             }
@@ -180,7 +121,7 @@ export default async function DashboardPage() {
                 <img
                   src="/icons/chat-icon.svg"
                   alt="Chat Icon"
-                  className="h-6 w-6"
+                  className="h-6 w-6 dark:invert"
                 />
               </IconBox>
             }
@@ -196,7 +137,7 @@ export default async function DashboardPage() {
                 <img
                   src="/icons/ready-docs-icon.svg"
                   alt="Ready Documents Icon"
-                  className="h-6 w-6"
+                  className="h-6 w-6 dark:invert"
                 />
               </IconBox>
             }

@@ -116,27 +116,30 @@ export default function DashboardDocuments() {
     return (
       <div
         key={file.id}
-        className="flex flex-col gap-3 p-4 border border-gray-200 rounded-lg"
+        className="flex min-h-32 flex-col justify-between gap-4 rounded-xl border border-light-grey bg-white p-5 transition hover:border-foreground/30 hover:shadow-sm dark:bg-second-background"
       >
-        <div className="flex items-center gap-3">
-          <img
-            src="/icons/doc-icon.svg"
-            alt="Document"
-            className="w-6 h-6 dark:invert"
-          />
+        {/* Document information */}
+        <div className="flex items-center gap-3 min-w-0">
+          <div className="flex h-9 w-9 shrink-0 items-center justify-center rounded-lg bg-light-bg dark:bg-background">
+            <img
+              src="/icons/doc-icon.svg"
+              alt="Document"
+              className="h-4 w-4 dark:invert"
+            />
+          </div>
 
-          <div className="flex flex-col min-w-0">
-            <p className="text-sm font-medium text-foreground truncate">
+          <div className="flex min-w-0 flex-1 flex-col gap-1">
+            <p className="truncate text-sm font-medium text-foreground">
               {file.original_filename}
             </p>
 
-            <p className="text-xs text-gray-500">
+            <p className="text-xs text-description">
               {formatFileSize(file.file_size_bytes)}
             </p>
           </div>
 
           <span
-            className={`ml-auto text-xs font-medium px-2.5 py-1 rounded-full whitespace-nowrap ${getStatusColor(
+            className={`shrink-0 rounded-full px-2.5 py-1 text-xs font-medium whitespace-nowrap ${getStatusColor(
               file.status,
             )}`}
           >
@@ -144,6 +147,7 @@ export default function DashboardDocuments() {
           </span>
         </div>
 
+        {/* Error message */}
         {file.status === "failed" && (
           <p className="text-sm text-red-500">
             {file.error_message ||
@@ -151,19 +155,20 @@ export default function DashboardDocuments() {
           </p>
         )}
 
-        <div className="flex justify-end gap-2">
+        {/* Actions */}
+        <div className="flex items-center justify-end gap-2">
           {file.status === "ready" && (
             <button
               type="button"
               onClick={() => handleStartChat(file)}
               disabled={creatingChatId !== null}
-              className="px-3 py-1.5 disabled:opacity-50 disabled:cursor-not-allowed cursor-pointer"
+              title="Start a conversation"
+              className="flex h-8 w-8 cursor-pointer items-center justify-center rounded-lg transition hover:bg-light-bg disabled:cursor-not-allowed disabled:opacity-50"
             >
-              {/* {creatingChatId === file.id ? "Creating chat..." : "Chat"} */}
               <img
                 src="/icons/chat-icon.svg"
-                alt="Chat Icon"
-                className="h-3 w-3 dark:invert"
+                alt="Chat"
+                className="h-4 w-4 dark:invert"
               />
             </button>
           )}
@@ -172,9 +177,9 @@ export default function DashboardDocuments() {
             type="button"
             onClick={() => handleDelete(file)}
             disabled={deletingId === file.id}
-            className="px-3 py-1.5 disabled:opacity-50 cursor-pointer"
+            title="Delete document"
+            className="flex h-8 w-8 cursor-pointer items-center justify-center rounded-lg transition hover:bg-red-50 disabled:cursor-not-allowed disabled:opacity-50 dark:hover:bg-red-950/30"
           >
-            {/* {deletingId === file.id ? "Deleting..." : "Delete"} */}
             <svg
               className="h-4 w-4"
               viewBox="0 0 24 24"
@@ -196,7 +201,32 @@ export default function DashboardDocuments() {
   }
 
   if (loadingFiles) {
-    return <p className="text-sm text-gray-500">Loading documents...</p>;
+    return (
+      <div className="grid grid-cols-1 gap-4 md:grid-cols-2">
+        {[1, 2, 3, 4].map((item) => (
+          <div
+            key={item}
+            className="flex min-h-32 animate-pulse flex-col justify-between gap-4 rounded-xl border border-light-grey bg-white p-5 dark:bg-second-background"
+          >
+            <div className="flex items-center gap-3">
+              <div className="h-9 w-9 shrink-0 rounded-lg bg-light-bg dark:bg-background" />
+
+              <div className="flex-1 space-y-2">
+                <div className="h-3 w-2/3 rounded bg-light-grey" />
+                <div className="h-2.5 w-1/3 rounded bg-light-grey" />
+              </div>
+
+              <div className="h-5 w-16 rounded-full bg-light-grey" />
+            </div>
+
+            <div className="flex justify-end gap-2">
+              <div className="h-8 w-8 rounded-lg bg-light-grey" />
+              <div className="h-8 w-8 rounded-lg bg-light-grey" />
+            </div>
+          </div>
+        ))}
+      </div>
+    );
   }
 
   if (message && uploadedFiles.length === 0) {
@@ -266,22 +296,41 @@ export default function DashboardDocuments() {
 
   return (
     <section className="flex flex-col gap-8">
+      <div className="flex flex-col gap-1">
+        <h2 className="text-2xl font-semibold text-foreground">
+          Ready Documents ({readyFiles.length})
+        </h2>
+        <p className="text-sm text-description">
+          View and manage your uploaded documents.
+        </p>
+      </div>
       {message && <p className="text-sm text-red-500">{message}</p>}
 
       {uploadedFiles.length === 0 ? (
-        <p className="text-sm text-gray-500">
-          You haven't uploaded any documents yet.
-        </p>
+        <div className="flex flex-col items-center rounded-xl border border-dashed border-light-grey bg-white px-6 py-16 text-center dark:bg-background">
+          <div className="flex h-12 w-12 items-center justify-center rounded-xl bg-light-bg">
+            <img
+              src="/icons/doc-icon.svg"
+              alt="Documents Icon"
+              className="h-6 w-6 dark:invert"
+            />
+          </div>
+
+          <h2 className="mt-4 text-base font-medium">No Documents yet</h2>
+          <p className="mt-2 max-w-sm text-sm text-description">
+            Once you upload your documents, they will appear here.
+          </p>
+        </div>
       ) : (
         <>
           {/* Ready documents */}
           {readyFiles.length > 0 && (
             <div className="flex flex-col gap-4">
-              <h2 className="text-base font-semibold text-foreground">
+              {/* <h2 className="text-base font-semibold text-foreground">
                 Ready documents ({readyFiles.length})
-              </h2>
+              </h2> */}
 
-              <div className="flex flex-col gap-3">
+              <div className="grid grid-cols-1 gap-4 md:grid-cols-2">
                 {readyFiles.map(renderDocument)}
               </div>
             </div>
@@ -294,7 +343,7 @@ export default function DashboardDocuments() {
                 Processing ({processingFiles.length})
               </h2>
 
-              <div className="flex flex-col gap-3">
+              <div className="grid grid-cols-1 gap-4 md:grid-cols-2">
                 {processingFiles.map(renderDocument)}
               </div>
             </div>
@@ -307,7 +356,7 @@ export default function DashboardDocuments() {
                 Failed documents ({failedFiles.length})
               </h2>
 
-              <div className="flex flex-col gap-3">
+              <div className="grid grid-cols-1 gap-4 md:grid-cols-2">
                 {failedFiles.map(renderDocument)}
               </div>
             </div>

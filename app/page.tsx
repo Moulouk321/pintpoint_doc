@@ -87,7 +87,11 @@ export default function Home() {
                   key={feature.title}
                   icon={
                     <IconBox>
-                      <img src={feature.icon} alt={feature.title} />
+                      <img
+                        src={feature.icon}
+                        alt={feature.title}
+                        className="dark:invert"
+                      />
                     </IconBox>
                   }
                   title={feature.title}
