@@ -56,7 +56,7 @@ export default function DashboardLayoutClient({
       {/* Main content */}
       <main className="flex-1 min-w-0 bg-white min-h-0 overflow-y-auto dark:bg-background">
         {/* Mobile header */}
-        <header className="sticky top-0 z-30 flex h-14 items-center border-b border-light-grey bg-white px-4 dark:bg-background lg:hidden">
+        <header className="top-0 z-30 flex h-14 items-center border-b border-light-grey bg-white px-4 dark:bg-background lg:hidden">
           <button
             type="button"
             onClick={() => setIsSidebarOpen(true)}
