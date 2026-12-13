@@ -80,7 +80,7 @@ export default async function DashboardPage() {
   }
 
   return (
-    <div className="w-full">
+    <div className="w-full pb-8">
       {/* Welcome */}
       <div className="mb-8">
         <h1 className="text-2xl font-semibold text-foreground">

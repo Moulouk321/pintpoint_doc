@@ -76,7 +76,7 @@ export default function DashboardLayoutClient({
           </button>
         </header>
 
-        <div className="p-4 sm:p-6 lg:p-8 lg:h-full">
+        <div className="p-4 sm:p-6 lg:p-8 h-[94vh] lg:h-full">
           <div className="w-full h-full max-w-6xl mx-auto min-h-0 flex flex-col">
             {children}
           </div>

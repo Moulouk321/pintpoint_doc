@@ -79,7 +79,7 @@ export default function DashboardSidebar() {
   }, [supabase, pathname]);
 
   return (
-    <aside className="w-full h-full p-4 flex flex-col bg-light-bg border-r border-light-grey">
+    <aside className="w-full h-full p-4 flex flex-col bg-light-bg border-r border-light-grey overflow-y-auto md:overflow-y-hidden">
       <div className="flex justify-end lg:hidden">
         <button
           type="button"
@@ -260,7 +260,7 @@ export default function DashboardSidebar() {
 
       {/* Bottom section */}
       {/* Bottom section */}
-      <div className="pt-4 mt-4 border-t border-light-grey flex flex-col gap-3">
+      <div className="pt-4 border-t border-light-grey flex flex-col gap-3">
         <ThemeSwitcher />
 
         <Link

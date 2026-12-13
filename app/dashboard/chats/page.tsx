@@ -149,7 +149,7 @@ export default function DashboardChats() {
   }
 
   return (
-    <div className="w-full space-y-8">
+    <div className="w-full space-y-8 pb-8">
       {/* Page heading */}
       <div>
         <h1 className="text-2xl font-semibold tracking-tight">

@@ -73,7 +73,7 @@ export default async function ChatPage({ params }: ChatPageProps) {
   }
 
   return (
-    <div className="flex flex-col h-full min-h-0 gap-3">
+    <div className="flex flex-col h-full min-h-0 gap-3 pb-8">
       {/* Chat header */}
       <div className="shrink-0 pt-2">
         <h1 className="text-lg font-semibold text-foreground truncate">
